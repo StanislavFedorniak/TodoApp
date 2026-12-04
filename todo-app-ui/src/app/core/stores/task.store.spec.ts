@@ -69,6 +69,12 @@ describe('TaskStore', () => {
     expect(store.tasks()).toEqual([milk]);
   });
 
+  it('should clear a deleted category from its tasks', () => {
+    store.detachCategory('work');
+
+    expect(store.tasks()).toEqual([{ ...report, categoryId: null }, milk]);
+  });
+
   it('should keep the list unchanged when a request fails', () => {
     store.update('1', { title: 'Report', isCompleted: true, categoryId: 'work' }).subscribe({ error: () => undefined });
     httpTesting

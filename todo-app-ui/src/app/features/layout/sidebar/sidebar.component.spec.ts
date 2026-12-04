@@ -4,11 +4,14 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { Category } from '../../../core/models/category.model';
+import { TodoTask } from '../../../core/models/task.model';
 import { CategoryStore } from '../../../core/stores/category.store';
+import { TaskStore } from '../../../core/stores/task.store';
 import { API_URL } from '../../../core/tokens/api-url.token';
 import { SidebarComponent } from './sidebar.component';
 
 const ENDPOINT = 'http://localhost/api/Category';
+const TASKS_ENDPOINT = 'http://localhost/api/TodoTask';
 
 @Component({ template: '' })
 class EmptyPage {}
@@ -16,12 +19,14 @@ class EmptyPage {}
 describe('SidebarComponent', () => {
   let httpTesting: HttpTestingController;
   const work: Category = { id: 'c1', name: 'Work' };
+  const report: TodoTask = { id: 't1', title: 'Report', description: null, isCompleted: false, categoryId: 'c1' };
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [SidebarComponent],
       providers: [
         CategoryStore,
+        TaskStore,
         provideRouter([
           { path: 'tasks', component: EmptyPage },
           { path: 'tasks/category/:categoryId', component: EmptyPage }
@@ -36,6 +41,8 @@ describe('SidebarComponent', () => {
     httpTesting = TestBed.inject(HttpTestingController);
     TestBed.inject(CategoryStore).load();
     httpTesting.expectOne(ENDPOINT).flush([work]);
+    TestBed.inject(TaskStore).load();
+    httpTesting.expectOne(TASKS_ENDPOINT).flush([report]);
   });
 
   afterEach(() => httpTesting.verify());
@@ -124,5 +131,16 @@ describe('SidebarComponent', () => {
     expect(element.querySelector('#renameCategory-c1')).toBeNull();
     const link = Array.from(element.querySelectorAll('nav a')).find(a => a.textContent?.trim() === 'Work');
     expect(link).toBeDefined();
+  });
+
+  it('should clear a deleted category from its tasks', async () => {
+    const { fixture, element } = await render();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+
+    element.querySelector<HTMLButtonElement>('button[aria-label="Delete category Work"]')!.click();
+    httpTesting.expectOne({ method: 'DELETE', url: `${ENDPOINT}/c1` }).flush(null);
+    await fixture.whenStable();
+
+    expect(TestBed.inject(TaskStore).tasks()).toEqual([{ ...report, categoryId: null }]);
   });
 });

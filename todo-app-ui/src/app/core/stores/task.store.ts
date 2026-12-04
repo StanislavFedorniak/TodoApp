@@ -48,6 +48,13 @@ export class TaskStore {
     );
   }
 
+  // Mirrors the backend's DeleteBehavior.SetNull, so later updates do not send the deleted category's id.
+  detachCategory(categoryId: string): void {
+    this.state.update(tasks =>
+      tasks.map(t => (t.categoryId === categoryId ? { ...t, categoryId: null } : t))
+    );
+  }
+
   delete(id: string): Observable<void> {
     return this.todoTaskService.delete(id).pipe(
       tap(() => this.state.update(tasks => tasks.filter(t => t.id !== id)))

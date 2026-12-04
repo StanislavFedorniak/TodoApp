@@ -5,6 +5,7 @@ import { finalize, firstValueFrom } from 'rxjs';
 import { Category } from '../../../core/models/category.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { CategoryStore } from '../../../core/stores/category.store';
+import { TaskStore } from '../../../core/stores/task.store';
 import { getHttpErrorMessage } from '../../../core/utils/http-error-message';
 
 interface CategoryName {
@@ -27,6 +28,7 @@ const categoryNameSchema = schema<CategoryName>(path => {
 })
 export class SidebarComponent {
   private readonly categoryStore = inject(CategoryStore);
+  private readonly taskStore = inject(TaskStore);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
@@ -147,6 +149,7 @@ export class SidebarComponent {
       .pipe(finalize(() => this.deletingId.set(null)))
       .subscribe({
         next: () => {
+          this.taskStore.detachCategory(id);
           if (wasActive) {
             void this.router.navigate(['/tasks']);
           }
