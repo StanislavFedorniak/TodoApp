@@ -2,6 +2,8 @@ import {Component, effect, inject, input, signal} from '@angular/core';
 import {FormControl, FormGroup, ReactiveFormsModule} from '@angular/forms';
 import {finalize} from 'rxjs';
 import {TaskStore} from '../../../core/stores/task.store';
+import {notifyActionError} from '../../../core/utils/notify-action-error';
+import {ToastService} from '../../../shared/toast/toast.service';
 import {TodoTaskCreateDto} from '../../../core/models/task.model';
 import {Category} from '../../../core/models/category.model';
 import {TITLE_VALIDATORS} from '../task-title.validators';
@@ -13,13 +15,13 @@ import {TITLE_VALIDATORS} from '../task-title.validators';
 })
 export class TaskFormComponent {
   private readonly taskStore = inject(TaskStore);
+  private readonly toast = inject(ToastService);
 
   readonly categories = input.required<Category[]>();
   // The list the user is looking at; a new task lands there unless they pick another category.
   readonly defaultCategoryId = input<string | null>(null);
 
   readonly isSubmitting = signal<boolean>(false);
-  readonly error = signal<string | null>(null);
 
   readonly taskForm = new FormGroup({
     title: new FormControl('', { nonNullable: true, validators: TITLE_VALIDATORS }),
@@ -40,7 +42,6 @@ export class TaskFormComponent {
     if (this.taskForm.invalid) return;
 
     this.isSubmitting.set(true);
-    this.error.set(null);
 
     const formValue = this.taskForm.getRawValue();
     const newTask: TodoTaskCreateDto = {
@@ -53,10 +54,7 @@ export class TaskFormComponent {
       .pipe(finalize(() => this.isSubmitting.set(false)))
       .subscribe({
         next: () => this.taskForm.reset({ title: '', description: null, categoryId: this.defaultCategoryId() }),
-        error: (err: unknown) => {
-          this.error.set('Failed to create task.');
-          console.error('Error creating task:', err);
-        }
+        error: (err: unknown) => notifyActionError(this.toast, err, 'Failed to create task.')
       });
   }
 }

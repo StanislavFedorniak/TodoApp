@@ -8,6 +8,7 @@ import { TodoTask } from '../../../core/models/task.model';
 import { CategoryStore } from '../../../core/stores/category.store';
 import { TaskStore } from '../../../core/stores/task.store';
 import { API_URL } from '../../../core/tokens/api-url.token';
+import { ToastService } from '../../../shared/toast/toast.service';
 import { TaskListComponent } from './task-list.component';
 
 const API = 'http://localhost/api';
@@ -149,6 +150,78 @@ describe('TaskListComponent', () => {
 
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(completedSection()!.hidden).toBe(true);
+  });
+
+  it('should offer to retry a failed load and move focus to the heading', async () => {
+    TestBed.inject(CategoryStore).load();
+    httpTesting.expectOne(`${API}/Category`).flush([work]);
+    TestBed.inject(TaskStore).load();
+    httpTesting.expectOne(`${API}/TodoTask`).flush(null, { status: 500, statusText: 'Server Error' });
+    const { harness, element } = await open('/tasks');
+
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain('Failed to load tasks.');
+    expect(element.textContent).not.toContain('No tasks yet');
+
+    const retry = Array.from(element.querySelectorAll('button')).find(b => b.textContent?.trim() === 'Retry')!;
+    retry.click();
+    expect(document.activeElement).toBe(element.querySelector('h2'));
+
+    httpTesting.expectOne(`${API}/TodoTask`).flush([report]);
+    await harness.fixture.whenStable();
+
+    expect(element.querySelector('[role="alert"]')).toBeNull();
+    expect(titles(element)).toEqual(['Report']);
+  });
+
+  it('should report a failed action in a toast', async () => {
+    loadStores([work], [report]);
+    const { harness, element } = await open('/tasks');
+
+    element.querySelector<HTMLInputElement>('#check-t1')!.click();
+    httpTesting
+      .expectOne({ method: 'PUT', url: `${API}/TodoTask/t1` })
+      .flush({ detail: 'Task not found.' }, { status: 404, statusText: 'Not Found' });
+    await harness.fixture.whenStable();
+
+    expect(TestBed.inject(ToastService).toasts().map(t => t.message)).toEqual(['Task not found.']);
+    expect(element.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('should delete without confirmation, focus the next task and bring the task back on undo', async () => {
+    loadStores([work], [report, milk]);
+    const { harness, element } = await open('/tasks');
+    document.body.appendChild(element);
+    const toasts = TestBed.inject(ToastService);
+
+    element.querySelector<HTMLButtonElement>('#delete-t1')!.click();
+    await harness.fixture.whenStable();
+
+    expect(titles(element)).toEqual(['Buy milk']);
+    expect(document.activeElement?.id).toBe('delete-t2');
+    httpTesting.expectNone({ method: 'DELETE' });
+
+    toasts.act(toasts.toasts()[0].id);
+    // The store restores the task from the toast's result promise, a few microtasks later.
+    await new Promise(resolve => setTimeout(resolve));
+    await harness.fixture.whenStable();
+
+    expect(titles(element)).toEqual(['Report', 'Buy milk']);
+    expect(document.activeElement?.id).toBe('check-t1');
+    element.remove();
+  });
+
+  it('should focus the heading after deleting the last task', async () => {
+    loadStores([work], [report]);
+    const { harness, element } = await open('/tasks');
+    document.body.appendChild(element);
+
+    element.querySelector<HTMLButtonElement>('#delete-t1')!.click();
+    await harness.fixture.whenStable();
+
+    expect(document.activeElement).toBe(element.querySelector('h2'));
+    TestBed.inject(TaskStore).flushPendingDeletes();
+    httpTesting.expectOne({ method: 'DELETE', url: `${API}/TodoTask/t1` }).flush(null);
+    element.remove();
   });
 
   it('should say when every task in the list is completed', async () => {

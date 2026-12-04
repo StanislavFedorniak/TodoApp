@@ -6,7 +6,9 @@ import { Category } from '../../../core/models/category.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { CategoryStore } from '../../../core/stores/category.store';
 import { TaskStore } from '../../../core/stores/task.store';
-import { getHttpErrorMessage } from '../../../core/utils/http-error-message';
+import { notifyActionError } from '../../../core/utils/notify-action-error';
+import { ConfirmDialogService } from '../../../shared/confirm-dialog/confirm-dialog.service';
+import { ToastService } from '../../../shared/toast/toast.service';
 
 interface CategoryName {
   name: string;
@@ -30,6 +32,8 @@ export class SidebarComponent {
   private readonly categoryStore = inject(CategoryStore);
   private readonly taskStore = inject(TaskStore);
   private readonly auth = inject(AuthService);
+  private readonly toast = inject(ToastService);
+  private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -51,7 +55,6 @@ export class SidebarComponent {
     return count > 0 ? `${name}, ${count} active` : null;
   }
 
-  readonly error = signal<string | null>(null);
   readonly deletingId = signal<string | null>(null);
 
   private readonly allTasksLink = viewChild.required<ElementRef<HTMLAnchorElement>>('allTasksLink');
@@ -64,11 +67,10 @@ export class SidebarComponent {
     {
       submission: {
         action: async () => {
-          this.error.set(null);
           try {
             await firstValueFrom(this.categoryStore.create({ name: this.newCategory().name.trim() }));
           } catch (err: unknown) {
-            this.error.set(getHttpErrorMessage(err, 'Failed to create category.'));
+            notifyActionError(this.toast, err, 'Failed to create category.');
             return;
           }
           this.newCategoryForm().reset({ name: '' });
@@ -93,11 +95,10 @@ export class SidebarComponent {
 
           const name = this.renameModel().name.trim();
           if (name !== category.name) {
-            this.error.set(null);
             try {
               await firstValueFrom(this.categoryStore.rename(id, name));
             } catch (err: unknown) {
-              this.error.set(getHttpErrorMessage(err, 'Failed to rename category.'));
+              notifyActionError(this.toast, err, 'Failed to rename category.');
               return;
             }
           }
@@ -118,8 +119,13 @@ export class SidebarComponent {
     return name.dirty() && name.invalid();
   }
 
+  // The Retry button disappears while categories reload, so focus moves to a stable link.
+  retryLoad(): void {
+    this.categoryStore.load();
+    this.allTasksLink().nativeElement.focus();
+  }
+
   startRename(category: Category): void {
-    this.error.set(null);
     this.renameForm().reset({ name: category.name });
     this.editingId.set(category.id);
     // The whole name is selected so typing replaces it, as in Microsoft To Do.
@@ -147,14 +153,18 @@ export class SidebarComponent {
     );
   }
 
-  deleteCategory(category: Category): void {
+  async deleteCategory(category: Category): Promise<void> {
     // The backend sets CategoryId to NULL on related tasks (DeleteBehavior.SetNull), so the tasks are kept.
-    if (!confirm(`Delete category "${category.name}"? Its tasks will be kept without a category.`)) return;
+    const confirmed = await this.confirmDialog.confirm({
+      title: 'Delete category?',
+      message: `"${category.name}" will be deleted. Its tasks will be kept without a category.`,
+      confirmLabel: 'Delete'
+    });
+    if (!confirmed) return;
 
     const id = category.id;
     const wasActive = this.router.url === `/tasks/category/${id}`;
     this.deletingId.set(id);
-    this.error.set(null);
 
     this.categoryStore.delete(id)
       .pipe(finalize(() => this.deletingId.set(null)))
@@ -166,14 +176,12 @@ export class SidebarComponent {
           // The deleted item's button is gone, so focus moves to a stable element instead of the body.
           this.allTasksLink().nativeElement.focus();
         },
-        error: (err: unknown) => {
-          this.error.set(getHttpErrorMessage(err, 'Failed to delete category.'));
-          console.error('Error deleting category', err);
-        }
+        error: (err: unknown) => notifyActionError(this.toast, err, 'Failed to delete category.')
       });
   }
 
   logout(): void {
+    this.taskStore.flushPendingDeletes();
     this.auth.logout();
     void this.router.navigate(['/login']);
   }

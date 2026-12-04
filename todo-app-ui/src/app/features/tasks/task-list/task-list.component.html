@@ -1,13 +1,7 @@
 <div class="container mt-4">
   <div class="d-flex justify-content-between align-items-center mb-4">
-    <h2>{{ title() }}</h2>
+    <h2 #heading tabindex="-1">{{ title() }}</h2>
   </div>
-
-  @if (loadError() || error()) {
-    <div class="alert alert-danger" role="alert">
-      {{ loadError() || error() }}
-    </div>
-  }
 
   @if (categoryNotFound()) {
     <div class="text-center text-muted py-5">
@@ -17,7 +11,12 @@
   } @else {
     <app-task-form [categories]="categories()" [defaultCategoryId]="categoryId() ?? null" />
 
-    @if (loading()) {
+    @if (loadError()) {
+      <div class="alert alert-danger d-flex align-items-center justify-content-between gap-3" role="alert">
+        {{ loadError() }}
+        <button type="button" class="btn btn-sm btn-outline-danger" (click)="retryLoad()">Retry</button>
+      </div>
+    } @else if (loading()) {
       <div class="text-center py-5">
         <div class="spinner-border text-primary" role="status">
           <span class="visually-hidden">Loading tasks...</span>
@@ -163,15 +162,13 @@
                 Edit
               </button>
               <button
+                type="button"
                 class="btn btn-outline-danger btn-sm"
+                [id]="'delete-' + task.id"
                 [disabled]="trackingTaskId() === task.id"
-                (click)="deleteTask(task.id)"
+                (click)="deleteTask(task)"
                 [attr.aria-label]="'Delete task ' + task.title">
-                @if (trackingTaskId() === task.id) {
-                  <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
-                } @else {
-                  Delete
-                }
+                Delete
               </button>
             </div>
           </div>

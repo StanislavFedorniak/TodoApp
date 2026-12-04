@@ -1,0 +1,42 @@
+<div class="d-flex flex-column gap-2" aria-live="assertive">
+  @for (toast of errors(); track toast.id) {
+    <ng-container *ngTemplateOutlet="toastTemplate; context: { $implicit: toast }" />
+  }
+</div>
+<div class="d-flex flex-column gap-2" aria-live="polite">
+  @for (toast of messages(); track toast.id) {
+    <ng-container *ngTemplateOutlet="toastTemplate; context: { $implicit: toast }" />
+  }
+</div>
+
+<ng-template #toastTemplate let-toast>
+  <div
+    #toastElement
+    class="toast show"
+    [class.bg-danger-subtle]="toast.kind === 'error'"
+    [class.text-danger-emphasis]="toast.kind === 'error'"
+    [class.border-danger-subtle]="toast.kind === 'error'"
+    (focusin)="onFocusIn(toast.id, toastElement, $event)"
+    (focusout)="onFocusOut(toast.id, toastElement, $event)"
+    (mouseenter)="toastService.pause(toast.id)"
+    (mouseleave)="onMouseLeave(toast.id, toastElement)">
+    <div class="d-flex align-items-center">
+      <div class="toast-body flex-grow-1">{{ toast.message }}</div>
+      @if (toast.actionLabel) {
+        <button
+          type="button"
+          class="btn btn-link btn-sm fw-semibold text-decoration-none"
+          [attr.aria-label]="toast.actionAriaLabel"
+          (click)="act(toast.id)">
+          {{ toast.actionLabel }}
+        </button>
+      }
+      <button
+        type="button"
+        class="btn-close me-2 ms-1 flex-shrink-0"
+        aria-label="Dismiss notification"
+        (click)="dismiss(toast.id)">
+      </button>
+    </div>
+  </div>
+</ng-template>

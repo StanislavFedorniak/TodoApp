@@ -1,13 +1,16 @@
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { Category } from '../../../core/models/category.model';
 import { TodoTask } from '../../../core/models/task.model';
+import { AuthService } from '../../../core/services/auth.service';
 import { CategoryStore } from '../../../core/stores/category.store';
 import { TaskStore } from '../../../core/stores/task.store';
 import { API_URL } from '../../../core/tokens/api-url.token';
+import { ConfirmDialogService } from '../../../shared/confirm-dialog/confirm-dialog.service';
+import { ToastService } from '../../../shared/toast/toast.service';
 import { SidebarComponent } from './sidebar.component';
 
 const ENDPOINT = 'http://localhost/api/Category';
@@ -28,6 +31,7 @@ describe('SidebarComponent', () => {
         CategoryStore,
         TaskStore,
         provideRouter([
+          { path: 'login', component: EmptyPage },
           { path: 'tasks', component: EmptyPage },
           { path: 'tasks/category/:categoryId', component: EmptyPage }
         ]),
@@ -121,6 +125,27 @@ describe('SidebarComponent', () => {
     expect(document.activeElement).toBe(renameButton);
   });
 
+  it('should report a rejected rename in a toast and keep the field open', async () => {
+    const { fixture, element } = await render();
+
+    element.querySelector<HTMLButtonElement>('button[aria-label="Rename category Work"]')!.click();
+    await fixture.whenStable();
+    const input = element.querySelector<HTMLInputElement>('#renameCategory-c1')!;
+    input.value = 'Home';
+    input.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    element.querySelector<HTMLButtonElement>('button[aria-label="Save name of category Work"]')!.click();
+
+    httpTesting
+      .expectOne({ method: 'PUT', url: `${ENDPOINT}/c1` })
+      .flush({ detail: 'A category with this name already exists.' }, { status: 409, statusText: 'Conflict' });
+    await fixture.whenStable();
+
+    expect(TestBed.inject(ToastService).toasts().map(t => t.message))
+      .toEqual(['A category with this name already exists.']);
+    expect(element.querySelector('#renameCategory-c1')).not.toBeNull();
+  });
+
   it('should cancel renaming on Escape without a request', async () => {
     const { fixture, element } = await render();
 
@@ -137,15 +162,44 @@ describe('SidebarComponent', () => {
     expect(findList(element, 'Work')).toBeDefined();
   });
 
-  it('should clear a deleted category from its tasks', async () => {
+  it('should clear a deleted category from its tasks after confirmation', async () => {
     const { fixture, element } = await render();
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const confirm = vi.spyOn(TestBed.inject(ConfirmDialogService), 'confirm').mockResolvedValue(true);
 
     element.querySelector<HTMLButtonElement>('button[aria-label="Delete category Work"]')!.click();
+    await fixture.whenStable();
+
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Delete category?' }));
     httpTesting.expectOne({ method: 'DELETE', url: `${ENDPOINT}/c1` }).flush(null);
     await fixture.whenStable();
 
     expect(TestBed.inject(TaskStore).tasks()).toEqual([{ ...report, categoryId: null }]);
+  });
+
+  it('should keep a category when deletion is not confirmed', async () => {
+    const { fixture, element } = await render();
+    vi.spyOn(TestBed.inject(ConfirmDialogService), 'confirm').mockResolvedValue(false);
+
+    element.querySelector<HTMLButtonElement>('button[aria-label="Delete category Work"]')!.click();
+    await fixture.whenStable();
+
+    httpTesting.expectNone({ method: 'DELETE', url: `${ENDPOINT}/c1` });
+    expect(findList(element, 'Work')).toBeDefined();
+  });
+
+  it('should send pending task deletions with the token before logging out', async () => {
+    const { element } = await render();
+    const taskStore = TestBed.inject(TaskStore);
+    void taskStore.deleteWithUndo(report);
+    let sentBeforeLogout: TestRequest[] = [];
+    vi.spyOn(TestBed.inject(AuthService), 'logout').mockImplementation(() => {
+      sentBeforeLogout = httpTesting.match({ method: 'DELETE', url: `${TASKS_ENDPOINT}/t1` });
+    });
+
+    Array.from(element.querySelectorAll('button')).find(b => b.textContent?.trim() === 'Log out')!.click();
+
+    expect(sentBeforeLogout.length).toBe(1);
+    sentBeforeLogout[0].flush(null);
   });
 
   it('should show active task counts and update them when a task is completed', async () => {
