@@ -114,12 +114,9 @@
 
 <div aria-live="polite">
   @if (loadError()) {
-    <div class="alert alert-danger py-2 small mt-3 mb-0">{{ loadError() }}</div>
-  }
-  @if (error()) {
-    <div class="alert alert-danger alert-dismissible py-2 small mt-3 mb-0">
-      {{ error() }}
-      <button type="button" class="btn-close" aria-label="Dismiss error" (click)="error.set(null)"></button>
+    <div class="alert alert-danger d-flex align-items-center justify-content-between gap-2 py-2 small mt-3 mb-0">
+      {{ loadError() }}
+      <button type="button" class="btn btn-sm btn-outline-danger" (click)="retryLoad()">Retry</button>
     </div>
   }
 </div>

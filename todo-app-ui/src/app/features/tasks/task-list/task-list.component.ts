@@ -1,10 +1,12 @@
 ﻿import {FormControl, FormGroup, ReactiveFormsModule} from '@angular/forms';
 import {NgTemplateOutlet} from '@angular/common';
-import {afterNextRender, Component, computed, ElementRef, inject, Injector, input, signal} from '@angular/core';
+import {afterNextRender, Component, computed, ElementRef, inject, Injector, input, signal, viewChild} from '@angular/core';
 import {RouterLink} from '@angular/router';
 import {TodoTask, TodoTaskUpdateDto} from '../../../core/models/task.model';
 import {CategoryStore} from '../../../core/stores/category.store';
 import {TaskStore} from '../../../core/stores/task.store';
+import {notifyActionError} from '../../../core/utils/notify-action-error';
+import {ToastService} from '../../../shared/toast/toast.service';
 import {finalize} from 'rxjs';
 import {TaskFormComponent} from '../task-form/task-form.component';
 import {TITLE_VALIDATORS} from '../task-title.validators';
@@ -17,8 +19,11 @@ import {TITLE_VALIDATORS} from '../task-title.validators';
 export class TaskListComponent {
   private readonly taskStore = inject(TaskStore);
   private readonly categoryStore = inject(CategoryStore);
+  private readonly toast = inject(ToastService);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  private readonly heading = viewChild.required<ElementRef<HTMLHeadingElement>>('heading');
 
   // Bound from the :categoryId route parameter; undefined on /tasks.
   readonly categoryId = input<string>();
@@ -58,7 +63,6 @@ export class TaskListComponent {
 
   readonly loading = this.taskStore.loading;
   readonly loadError = this.taskStore.loadError;
-  readonly error = signal<string | null>(null);
   readonly trackingTaskId = signal<string | null>(null);
   readonly editingTaskId = signal<string | null>(null);
 
@@ -79,9 +83,14 @@ export class TaskListComponent {
      return this.categoryStore.names().get(categoryId) ?? null;
   }
 
+  // The Retry button disappears while the list reloads, so focus goes to the list's heading.
+  retryLoad(): void {
+    this.taskStore.load();
+    this.heading().nativeElement.focus();
+  }
+
   toggleStatus(task: TodoTask): void {
     this.trackingTaskId.set(task.id);
-    this.error.set(null);
 
     const updateDto: TodoTaskUpdateDto = {
       title: task.title,
@@ -94,10 +103,7 @@ export class TaskListComponent {
       .pipe(finalize(() => this.trackingTaskId.set(null)))
       .subscribe({
         next: () => this.focusTaskSwitch(task.id),
-        error: (err: unknown) => {
-          this.error.set('Failed to update task status');
-          console.error('Error updating task status', err);
-        }
+        error: (err: unknown) => notifyActionError(this.toast, err, 'Failed to update task status.')
       });
   }
 
@@ -119,7 +125,6 @@ export class TaskListComponent {
     if (this.editForm.invalid) return;
 
     this.trackingTaskId.set(task.id);
-    this.error.set(null);
 
     const formValue = this.editForm.getRawValue();
     const updateDto: TodoTaskUpdateDto = {
@@ -133,26 +138,19 @@ export class TaskListComponent {
       .pipe(finalize(() => this.trackingTaskId.set(null)))
       .subscribe({
         next: () => this.cancelEdit(),
-        error: (err: unknown) => {
-          this.error.set('Failed to update task');
-          console.error('Error updating task', err);
-        }
-      })
+        error: (err: unknown) => notifyActionError(this.toast, err, 'Failed to update task.')
+      });
   }
 
   deleteTask(taskId: string) : void {
     if (!confirm('Delete this task?')) return;
 
     this.trackingTaskId.set(taskId);
-    this.error.set(null);
 
     this.taskStore.delete(taskId)
       .pipe(finalize(() => this.trackingTaskId.set(null)))
       .subscribe({
-        error: (err: unknown)=> {
-          this.error.set('Failed to delete task.');
-          console.error('Error deleting task', err);
-        }
+        error: (err: unknown) => notifyActionError(this.toast, err, 'Failed to delete task.')
       });
   }
 

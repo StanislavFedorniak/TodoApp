@@ -8,6 +8,7 @@ import { TodoTask } from '../../../core/models/task.model';
 import { CategoryStore } from '../../../core/stores/category.store';
 import { TaskStore } from '../../../core/stores/task.store';
 import { API_URL } from '../../../core/tokens/api-url.token';
+import { ToastService } from '../../../shared/toast/toast.service';
 import { SidebarComponent } from './sidebar.component';
 
 const ENDPOINT = 'http://localhost/api/Category';
@@ -119,6 +120,27 @@ describe('SidebarComponent', () => {
     const renameButton = element.querySelector('button[aria-label="Rename category Office"]');
     expect(renameButton).not.toBeNull();
     expect(document.activeElement).toBe(renameButton);
+  });
+
+  it('should report a rejected rename in a toast and keep the field open', async () => {
+    const { fixture, element } = await render();
+
+    element.querySelector<HTMLButtonElement>('button[aria-label="Rename category Work"]')!.click();
+    await fixture.whenStable();
+    const input = element.querySelector<HTMLInputElement>('#renameCategory-c1')!;
+    input.value = 'Home';
+    input.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    element.querySelector<HTMLButtonElement>('button[aria-label="Save name of category Work"]')!.click();
+
+    httpTesting
+      .expectOne({ method: 'PUT', url: `${ENDPOINT}/c1` })
+      .flush({ detail: 'A category with this name already exists.' }, { status: 409, statusText: 'Conflict' });
+    await fixture.whenStable();
+
+    expect(TestBed.inject(ToastService).toasts().map(t => t.message))
+      .toEqual(['A category with this name already exists.']);
+    expect(element.querySelector('#renameCategory-c1')).not.toBeNull();
   });
 
   it('should cancel renaming on Escape without a request', async () => {

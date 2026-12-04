@@ -39,10 +39,7 @@ export class TaskStore {
       .pipe(finalize(() => this.loadingState.set(false)))
       .subscribe({
         next: tasks => this.state.set(tasks),
-        error: (err: unknown) => {
-          this.loadErrorState.set('Failed to load tasks.');
-          console.error('Error loading tasks', err);
-        }
+        error: () => this.loadErrorState.set('Failed to load tasks.')
       });
   }
 

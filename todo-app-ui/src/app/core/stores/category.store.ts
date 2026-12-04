@@ -37,10 +37,7 @@ export class CategoryStore {
           this.state.set(categories);
           this.loadedState.set(true);
         },
-        error: (err: unknown) => {
-          this.loadErrorState.set('Failed to load categories.');
-          console.error('Error loading categories', err);
-        }
+        error: () => this.loadErrorState.set('Failed to load categories.')
       });
   }
 

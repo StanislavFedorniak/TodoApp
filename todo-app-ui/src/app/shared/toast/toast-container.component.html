@@ -13,8 +13,9 @@
   <div
     #toastElement
     class="toast show"
-    [class.text-bg-danger]="toast.kind === 'error'"
-    [attr.data-bs-theme]="toast.kind === 'error' ? 'dark' : null"
+    [class.bg-danger-subtle]="toast.kind === 'error'"
+    [class.text-danger-emphasis]="toast.kind === 'error'"
+    [class.border-danger-subtle]="toast.kind === 'error'"
     (focusin)="onFocusIn(toast.id, toastElement, $event)"
     (focusout)="onFocusOut(toast.id, toastElement, $event)"
     (mouseenter)="toastService.pause(toast.id)"
