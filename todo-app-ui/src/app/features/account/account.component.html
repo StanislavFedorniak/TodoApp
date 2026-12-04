@@ -34,7 +34,9 @@
           class="btn btn-danger position-relative"
           [disabled]="deleteForm().invalid() || deleteForm().submitting()">
           @if (deleteForm().submitting()) {
-            <span class="spinner-border spinner-border-sm position-absolute top-50 start-50 translate-middle" aria-hidden="true"></span>
+            <span class="position-absolute top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center" aria-hidden="true">
+              <span class="spinner-border spinner-border-sm"></span>
+            </span>
           }
           <span [class.opacity-0]="deleteForm().submitting()">Delete my account</span>
         </button>
