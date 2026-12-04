@@ -2,12 +2,14 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { finalize, Observable, tap } from 'rxjs';
 import { Category, CategoryCreateDto } from '../models/category.model';
 import { CategoryService } from '../services/category.service';
+import { TaskStore } from './task.store';
 
 // Provided by ShellComponent rather than in root, so the list is discarded on logout
 // and a different user never sees the previous user's categories.
 @Injectable()
 export class CategoryStore {
   private readonly categoryService = inject(CategoryService);
+  private readonly taskStore = inject(TaskStore);
 
   private readonly state = signal<Category[]>([]);
 
@@ -56,9 +58,14 @@ export class CategoryStore {
     );
   }
 
+  // The backend keeps the category's tasks with CategoryId = NULL, so the client does the same
+  // here, wherever the delete comes from.
   delete(id: string): Observable<void> {
     return this.categoryService.delete(id).pipe(
-      tap(() => this.state.update(categories => categories.filter(c => c.id !== id)))
+      tap(() => {
+        this.state.update(categories => categories.filter(c => c.id !== id));
+        this.taskStore.detachCategory(id);
+      })
     );
   }
 }
