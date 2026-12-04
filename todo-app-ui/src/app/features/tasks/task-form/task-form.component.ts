@@ -1,60 +1,55 @@
-import {Component, effect, inject, input, signal} from '@angular/core';
-import {FormControl, FormGroup, ReactiveFormsModule} from '@angular/forms';
-import {finalize} from 'rxjs';
-import {TaskStore} from '../../../core/stores/task.store';
-import {notifyActionError} from '../../../core/utils/notify-action-error';
-import {ToastService} from '../../../shared/toast/toast.service';
-import {TodoTaskCreateDto} from '../../../core/models/task.model';
-import {Category} from '../../../core/models/category.model';
-import {TITLE_VALIDATORS} from '../task-title.validators';
+import { Component, inject, input, signal } from '@angular/core';
+import { apply, form, FormField, FormRoot, schema } from '@angular/forms/signals';
+import { firstValueFrom } from 'rxjs';
+import { TaskStore } from '../../../core/stores/task.store';
+import { notifyActionError } from '../../../core/utils/notify-action-error';
+import { ToastService } from '../../../shared/toast/toast.service';
+import { taskTitleSchema } from '../task-title.validators';
 
+interface NewTask {
+  title: string;
+}
+
+// Only the title is asked for up front; description and category are set in the details panel.
 @Component({
   selector: 'app-task-form',
-  imports: [ReactiveFormsModule],
+  imports: [FormField, FormRoot],
   templateUrl: './task-form.component.html'
 })
 export class TaskFormComponent {
   private readonly taskStore = inject(TaskStore);
   private readonly toast = inject(ToastService);
 
-  readonly categories = input.required<Category[]>();
-  // The list the user is looking at; a new task lands there unless they pick another category.
+  // The list the user is looking at; the new task lands there.
   readonly defaultCategoryId = input<string | null>(null);
 
-  readonly isSubmitting = signal<boolean>(false);
+  private readonly model = signal<NewTask>({ title: '' });
 
-  readonly taskForm = new FormGroup({
-    title: new FormControl('', { nonNullable: true, validators: TITLE_VALIDATORS }),
-    description: new FormControl<string | null>(null),
-    categoryId: new FormControl<string | null>(null)
-  });
+  readonly taskForm = form(
+    this.model,
+    schema<NewTask>(path => apply(path.title, taskTitleSchema)),
+    {
+      submission: {
+        action: async () => {
+          try {
+            await firstValueFrom(this.taskStore.create({
+              title: this.model().title.trim(),
+              description: null,
+              categoryId: this.defaultCategoryId()
+            }));
+          } catch (err: unknown) {
+            notifyActionError(this.toast, err, 'Failed to create task.');
+            return;
+          }
+          this.taskForm().reset({ title: '' });
+        }
+      }
+    }
+  );
 
-  constructor() {
-    effect(() => this.taskForm.controls.categoryId.setValue(this.defaultCategoryId()));
-  }
-
+  // Tabbing through the empty field should not flag it; the Add button is disabled anyway.
   showTitleError(): boolean {
-    const tasks = this.taskForm.controls.title;
-    return tasks.invalid && tasks.touched;
-  }
-
-  addTask(): void {
-    if (this.taskForm.invalid) return;
-
-    this.isSubmitting.set(true);
-
-    const formValue = this.taskForm.getRawValue();
-    const newTask: TodoTaskCreateDto = {
-      title: formValue.title.trim(),
-      description: formValue.description?.trim() || null,
-      categoryId: formValue.categoryId
-    };
-
-    this.taskStore.create(newTask)
-      .pipe(finalize(() => this.isSubmitting.set(false)))
-      .subscribe({
-        next: () => this.taskForm.reset({ title: '', description: null, categoryId: this.defaultCategoryId() }),
-        error: (err: unknown) => notifyActionError(this.toast, err, 'Failed to create task.')
-      });
+    const title = this.taskForm.title();
+    return title.dirty() && title.invalid();
   }
 }

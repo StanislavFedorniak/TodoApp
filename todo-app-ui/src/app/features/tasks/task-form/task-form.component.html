@@ -1,57 +1,27 @@
-<div class="card mb-4">
-  <div class="card-body">
-    <form [formGroup]="taskForm" (ngSubmit)="addTask()">
-      <div class="row g-3">
-        <div class="col-md-4">
-          <label for="taskTitle" class="form-label">Title <span class="text-danger">*</span></label>
-          <input
-            type="text"
-            id="taskTitle"
-            class="form-control"
-            formControlName="title"
-            placeholder="What needs to be done?"
-            [class.is-invalid]="showTitleError()"
-            [attr.aria-invalid]="showTitleError()"
-            [attr.aria-describedby]="showTitleError() ? 'taskTitleError' : null">
-          @if (showTitleError()) {
-            <div id="taskTitleError" class="invalid-feedback" role="alert">
-              Title is required.
-            </div>
-            }
-        </div>
-
-        <div class="col-md-3">
-          <label for="taskCategory" class="form-label">Category</label>
-          <select id="taskCategory" class="form-select" formControlName="categoryId">
-            <option [ngValue]="null">No Category</option>
-            @for (category of categories(); track category.id) {
-              <option [ngValue]="category.id">{{ category.name }}</option>
-            }
-          </select>
-        </div>
-
-        <div class="col-md-3">
-          <label for="taskDescription" class="form-label">Description (Optional)</label>
-          <input
-            type="text"
-            id="taskDescription"
-            class="form-control"
-            formControlName="description"
-            placeholder="Additional details">
-        </div>
-
-        <div class="col-md-2 d-flex align-items-end">
-          <button
-            type="submit"
-            class="btn btn-primary w-100"
-            [disabled]="taskForm.invalid || isSubmitting()">
-            @if (isSubmitting()) {
-              <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
-            }
-            Add Task
-          </button>
-        </div>
-      </div>
-    </form>
+<form [formRoot]="taskForm" class="mb-4">
+  <label for="newTaskTitle" class="visually-hidden">Add a task</label>
+  <div class="input-group">
+    <input
+      id="newTaskTitle"
+      type="text"
+      class="form-control"
+      placeholder="Add a task"
+      autocomplete="off"
+      [formField]="taskForm.title"
+      [class.is-invalid]="showTitleError()"
+      [attr.aria-invalid]="showTitleError()"
+      [attr.aria-describedby]="showTitleError() ? 'newTaskTitleError' : null">
+    <button
+      type="submit"
+      class="btn btn-primary"
+      [disabled]="taskForm().invalid() || taskForm().submitting()">
+      @if (taskForm().submitting()) {
+        <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+      }
+      Add task
+    </button>
   </div>
-</div>
+  @if (showTitleError()) {
+    <div id="newTaskTitleError" class="invalid-feedback d-block">{{ taskForm.title().errors()[0].message }}</div>
+  }
+</form>
