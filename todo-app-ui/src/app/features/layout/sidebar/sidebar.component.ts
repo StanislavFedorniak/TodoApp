@@ -160,7 +160,6 @@ export class SidebarComponent {
       .pipe(finalize(() => this.deletingId.set(null)))
       .subscribe({
         next: () => {
-          this.taskStore.detachCategory(id);
           if (wasActive) {
             void this.router.navigate(['/tasks']);
           }
