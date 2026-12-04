@@ -1,11 +1,23 @@
-import { Component, ElementRef, inject, output, signal, viewChild } from '@angular/core';
+import { afterNextRender, Component, ElementRef, inject, Injector, output, signal, viewChild } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
-import { form, FormField, FormRoot, maxLength, requiredError, validate } from '@angular/forms/signals';
+import { form, FormField, FormRoot, maxLength, requiredError, schema, validate } from '@angular/forms/signals';
 import { finalize, firstValueFrom } from 'rxjs';
 import { Category } from '../../../core/models/category.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { CategoryStore } from '../../../core/stores/category.store';
 import { getHttpErrorMessage } from '../../../core/utils/http-error-message';
+
+interface CategoryName {
+  name: string;
+}
+
+const categoryNameSchema = schema<CategoryName>(path => {
+  // A whitespace-only name passes `required` but is rejected by the API after trimming.
+  validate(path.name, ({ value }) =>
+    value().trim() ? undefined : requiredError({ message: 'Category name is required.' })
+  );
+  maxLength(path.name, 100, { message: 'Category name must be at most 100 characters.' });
+});
 
 @Component({
   selector: 'app-sidebar',
@@ -17,6 +29,8 @@ export class SidebarComponent {
   private readonly categoryStore = inject(CategoryStore);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly navigated = output<void>();
 
@@ -29,17 +43,11 @@ export class SidebarComponent {
 
   private readonly allTasksLink = viewChild.required<ElementRef<HTMLAnchorElement>>('allTasksLink');
 
-  private readonly newCategory = signal({ name: '' });
+  private readonly newCategory = signal<CategoryName>({ name: '' });
 
   readonly newCategoryForm = form(
     this.newCategory,
-    path => {
-      // A whitespace-only name passes `required` but is rejected by the API after trimming.
-      validate(path.name, ({ value }) =>
-        value().trim() ? undefined : requiredError({ message: 'Category name is required.' })
-      );
-      maxLength(path.name, 100, { message: 'Category name must be at most 100 characters.' });
-    },
+    categoryNameSchema,
     {
       submission: {
         action: async () => {
@@ -56,10 +64,74 @@ export class SidebarComponent {
     }
   );
 
+  readonly editingId = signal<string | null>(null);
+
+  private readonly renameModel = signal<CategoryName>({ name: '' });
+
+  readonly renameForm = form(
+    this.renameModel,
+    categoryNameSchema,
+    {
+      submission: {
+        action: async () => {
+          const id = this.editingId();
+          const category = this.categories().find(c => c.id === id);
+          if (!id || !category) return;
+
+          const name = this.renameModel().name.trim();
+          if (name !== category.name) {
+            this.error.set(null);
+            try {
+              await firstValueFrom(this.categoryStore.rename(id, name));
+            } catch (err: unknown) {
+              this.error.set(getHttpErrorMessage(err, 'Failed to rename category.'));
+              return;
+            }
+          }
+          this.finishRename(id);
+        }
+      }
+    }
+  );
+
   // Tabbing through the empty quick-add field should not flag it; the Add button is disabled anyway.
   showNameError(): boolean {
     const name = this.newCategoryForm.name();
     return name.dirty() && name.invalid();
+  }
+
+  showRenameError(): boolean {
+    const name = this.renameForm.name();
+    return name.dirty() && name.invalid();
+  }
+
+  startRename(category: Category): void {
+    this.error.set(null);
+    this.renameForm().reset({ name: category.name });
+    this.editingId.set(category.id);
+    // The whole name is selected so typing replaces it, as in Microsoft To Do.
+    afterNextRender(() => {
+      const input = this.host.nativeElement.querySelector<HTMLInputElement>(`#renameCategory-${category.id}`);
+      input?.focus();
+      input?.select();
+    }, { injector: this.injector });
+  }
+
+  cancelRename(event?: Event): void {
+    // Escape must not also reach the shell's document listener and close the off-canvas panel.
+    event?.stopPropagation();
+    const id = this.editingId();
+    if (id) {
+      this.finishRename(id);
+    }
+  }
+
+  private finishRename(id: string): void {
+    this.editingId.set(null);
+    afterNextRender(
+      () => this.host.nativeElement.querySelector<HTMLButtonElement>(`#renameCategoryButton-${id}`)?.focus(),
+      { injector: this.injector }
+    );
   }
 
   deleteCategory(category: Category): void {

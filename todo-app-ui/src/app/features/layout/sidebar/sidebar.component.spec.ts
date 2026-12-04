@@ -82,4 +82,47 @@ describe('SidebarComponent', () => {
     expect(names).toEqual(['All tasks', 'Work', 'Home']);
     expect(input.value).toBe('');
   });
+
+  it('should rename a category inline and return focus to its rename button', async () => {
+    const { fixture, element } = await render();
+
+    element.querySelector<HTMLButtonElement>('button[aria-label="Rename category Work"]')!.click();
+    await fixture.whenStable();
+
+    const input = element.querySelector<HTMLInputElement>('#renameCategory-c1')!;
+    expect(input.value).toBe('Work');
+    expect(document.activeElement).toBe(input);
+
+    input.value = '  Office  ';
+    input.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    element.querySelector<HTMLButtonElement>('button[aria-label="Save name of category Work"]')!.click();
+
+    const request = httpTesting.expectOne({ method: 'PUT', url: `${ENDPOINT}/c1` });
+    expect(request.request.body).toEqual({ name: 'Office' });
+    request.flush(null);
+    await fixture.whenStable();
+
+    expect(element.querySelector('#renameCategory-c1')).toBeNull();
+    const renameButton = element.querySelector('button[aria-label="Rename category Office"]');
+    expect(renameButton).not.toBeNull();
+    expect(document.activeElement).toBe(renameButton);
+  });
+
+  it('should cancel renaming on Escape without a request', async () => {
+    const { fixture, element } = await render();
+
+    element.querySelector<HTMLButtonElement>('button[aria-label="Rename category Work"]')!.click();
+    await fixture.whenStable();
+
+    const input = element.querySelector<HTMLInputElement>('#renameCategory-c1')!;
+    input.value = 'Changed';
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await fixture.whenStable();
+
+    expect(element.querySelector('#renameCategory-c1')).toBeNull();
+    const link = Array.from(element.querySelectorAll('nav a')).find(a => a.textContent?.trim() === 'Work');
+    expect(link).toBeDefined();
+  });
 });

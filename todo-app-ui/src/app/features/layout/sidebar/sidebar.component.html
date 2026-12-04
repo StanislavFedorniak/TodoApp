@@ -24,28 +24,78 @@
   } @else {
     <ul class="nav nav-pills flex-column gap-1" aria-labelledby="categoriesHeading">
       @for (category of categories(); track category.id) {
-        <li class="nav-item d-flex align-items-center">
-          <a
-            class="nav-link flex-grow-1 text-truncate"
-            [routerLink]="['/tasks/category', category.id]"
-            routerLinkActive="active"
-            ariaCurrentWhenActive="page"
-            (click)="navigated.emit()">
-            {{ category.name }}
-          </a>
-          <button
-            type="button"
-            class="btn btn-sm btn-link text-danger text-decoration-none"
-            [disabled]="deletingId() === category.id"
-            [attr.aria-label]="'Delete category ' + category.name"
-            (click)="deleteCategory(category)">
-            @if (deletingId() === category.id) {
-              <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
-            } @else {
-              <span aria-hidden="true">&times;</span>
-            }
-          </button>
-        </li>
+        @if (editingId() === category.id) {
+          <li class="nav-item">
+            <form [formRoot]="renameForm" class="px-1">
+              <label [for]="'renameCategory-' + category.id" class="visually-hidden">Category name</label>
+              <div class="input-group input-group-sm">
+                <input
+                  type="text"
+                  class="form-control"
+                  [id]="'renameCategory-' + category.id"
+                  [formField]="renameForm.name"
+                  [class.is-invalid]="showRenameError()"
+                  [attr.aria-invalid]="showRenameError()"
+                  [attr.aria-describedby]="showRenameError() ? 'renameCategoryError' : null"
+                  (keydown.escape)="cancelRename($event)">
+                <button
+                  type="submit"
+                  class="btn btn-outline-success"
+                  [attr.aria-label]="'Save name of category ' + category.name"
+                  [disabled]="renameForm().invalid() || renameForm().submitting()">
+                  @if (renameForm().submitting()) {
+                    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                  } @else {
+                    <span aria-hidden="true">&check;</span>
+                  }
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-outline-secondary"
+                  [attr.aria-label]="'Cancel renaming category ' + category.name"
+                  [disabled]="renameForm().submitting()"
+                  (click)="cancelRename()">
+                  <span aria-hidden="true">&times;</span>
+                </button>
+              </div>
+              @if (showRenameError()) {
+                <div id="renameCategoryError" class="invalid-feedback d-block">{{ renameForm.name().errors()[0].message }}</div>
+              }
+            </form>
+          </li>
+        } @else {
+          <li class="nav-item d-flex align-items-center">
+            <a
+              class="nav-link flex-grow-1 text-truncate"
+              [routerLink]="['/tasks/category', category.id]"
+              routerLinkActive="active"
+              ariaCurrentWhenActive="page"
+              (click)="navigated.emit()">
+              {{ category.name }}
+            </a>
+            <button
+              type="button"
+              class="btn btn-sm btn-link text-body-secondary text-decoration-none"
+              [id]="'renameCategoryButton-' + category.id"
+              [disabled]="deletingId() === category.id"
+              [attr.aria-label]="'Rename category ' + category.name"
+              (click)="startRename(category)">
+              <span aria-hidden="true">&#9998;</span>
+            </button>
+            <button
+              type="button"
+              class="btn btn-sm btn-link text-danger text-decoration-none"
+              [disabled]="deletingId() === category.id"
+              [attr.aria-label]="'Delete category ' + category.name"
+              (click)="deleteCategory(category)">
+              @if (deletingId() === category.id) {
+                <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+              } @else {
+                <span aria-hidden="true">&times;</span>
+              }
+            </button>
+          </li>
+        }
       } @empty {
         <li class="px-3 small text-body-secondary">No categories yet.</li>
       }
