@@ -1,27 +1,41 @@
-<nav class="navbar navbar-expand bg-body-tertiary" aria-label="Main">
-  <div class="container">
-    <ul class="navbar-nav me-auto">
-      <li class="nav-item">
-        <a class="nav-link" routerLink="/tasks" routerLinkActive="active">Tasks</a>
-      </li>
-      <li class="nav-item">
-        <a class="nav-link" routerLink="/categories" routerLinkActive="active">Categories</a>
-      </li>
-      <li class="nav-item">
-        <a class="nav-link" routerLink="/account" routerLinkActive="active">Account</a>
-      </li>
-    </ul>
-    <button type="button" class="btn btn-outline-secondary btn-sm" (click)="logout()">Log out</button>
-  </div>
-</nav>
+<a class="visually-hidden-focusable position-absolute top-0 start-0 z-3 m-2 btn btn-light" href="#main" [attr.inert]="sidebarOpen() ? '' : null" (click)="skipToMain($event)">
+  Skip to main content
+</a>
 
-<main id="main">
-  <div aria-live="polite">
-    @if (categoryLoadError()) {
-      <div class="container mt-3">
-        <div class="alert alert-danger mb-0">{{ categoryLoadError() }}</div>
-      </div>
-    }
+<header class="navbar bg-body-tertiary border-bottom px-3 d-lg-none" [attr.inert]="sidebarOpen() ? '' : null">
+  <button
+    #toggleButton
+    type="button"
+    class="navbar-toggler"
+    aria-controls="appSidebar"
+    aria-label="Open navigation"
+    [attr.aria-expanded]="sidebarOpen()"
+    (click)="openSidebar()">
+    <span class="navbar-toggler-icon" aria-hidden="true"></span>
+  </button>
+  <span class="navbar-brand me-0">TodoApp</span>
+</header>
+
+<div class="d-lg-flex">
+  <div
+    id="appSidebar"
+    class="offcanvas-lg offcanvas-start app-sidebar"
+    [class.show]="sidebarOpen()"
+    [attr.role]="sidebarOpen() ? 'dialog' : null"
+    [attr.aria-modal]="sidebarOpen() ? 'true' : null"
+    [attr.aria-labelledby]="sidebarOpen() ? 'appSidebarTitle' : null">
+    <div class="offcanvas-header border-bottom">
+      <h2 id="appSidebarTitle" class="offcanvas-title h5">TodoApp</h2>
+      <button #closeButton type="button" class="btn-close" aria-label="Close navigation" (click)="closeSidebar()"></button>
+    </div>
+    <app-sidebar (navigated)="closeSidebar()" />
   </div>
-  <router-outlet />
-</main>
+
+  @if (sidebarOpen()) {
+    <div class="offcanvas-backdrop fade show d-lg-none" aria-hidden="true" (click)="closeSidebar()"></div>
+  }
+
+  <main #main id="main" tabindex="-1" class="flex-grow-1 min-w-0" [attr.inert]="sidebarOpen() ? '' : null">
+    <router-outlet />
+  </main>
+</div>

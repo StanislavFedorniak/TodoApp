@@ -1,0 +1,107 @@
+<nav aria-label="Lists" class="flex-grow-1">
+  <ul class="nav nav-pills flex-column">
+    <li class="nav-item">
+      <a
+        #allTasksLink
+        class="nav-link"
+        routerLink="/tasks"
+        routerLinkActive="active"
+        [routerLinkActiveOptions]="{ exact: true }"
+        ariaCurrentWhenActive="page"
+        (click)="navigated.emit()">
+        All tasks
+      </a>
+    </li>
+  </ul>
+
+  <h2 id="categoriesHeading" class="h6 text-body-secondary mt-4 mb-2 px-3">Categories</h2>
+
+  @if (loading()) {
+    <div class="px-3 py-2" role="status">
+      <span class="spinner-border spinner-border-sm text-primary" aria-hidden="true"></span>
+      <span class="visually-hidden">Loading categories...</span>
+    </div>
+  } @else {
+    <ul class="nav nav-pills flex-column gap-1" aria-labelledby="categoriesHeading">
+      @for (category of categories(); track category.id) {
+        <li class="nav-item d-flex align-items-center">
+          <a
+            class="nav-link flex-grow-1 text-truncate"
+            [routerLink]="['/tasks/category', category.id]"
+            routerLinkActive="active"
+            ariaCurrentWhenActive="page"
+            (click)="navigated.emit()">
+            {{ category.name }}
+          </a>
+          <button
+            type="button"
+            class="btn btn-sm btn-link text-danger text-decoration-none"
+            [disabled]="deletingId() === category.id"
+            [attr.aria-label]="'Delete category ' + category.name"
+            (click)="deleteCategory(category)">
+            @if (deletingId() === category.id) {
+              <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+            } @else {
+              <span aria-hidden="true">&times;</span>
+            }
+          </button>
+        </li>
+      } @empty {
+        <li class="px-3 small text-body-secondary">No categories yet.</li>
+      }
+    </ul>
+  }
+</nav>
+
+<div aria-live="polite">
+  @if (loadError()) {
+    <div class="alert alert-danger py-2 small mt-3 mb-0">{{ loadError() }}</div>
+  }
+  @if (error()) {
+    <div class="alert alert-danger alert-dismissible py-2 small mt-3 mb-0">
+      {{ error() }}
+      <button type="button" class="btn-close" aria-label="Dismiss error" (click)="error.set(null)"></button>
+    </div>
+  }
+</div>
+
+<form [formRoot]="newCategoryForm" class="mt-3">
+  <label for="newCategoryName" class="visually-hidden">New category name</label>
+  <div class="input-group input-group-sm">
+    <input
+      id="newCategoryName"
+      type="text"
+      class="form-control"
+      placeholder="New category"
+      [formField]="newCategoryForm.name"
+      [class.is-invalid]="showNameError()"
+      [attr.aria-invalid]="showNameError()"
+      [attr.aria-describedby]="showNameError() ? 'newCategoryNameError' : null">
+    <button
+      type="submit"
+      class="btn btn-primary"
+      aria-label="Add category"
+      [disabled]="newCategoryForm().invalid() || newCategoryForm().submitting()">
+      @if (newCategoryForm().submitting()) {
+        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+      } @else {
+        Add
+      }
+    </button>
+  </div>
+  @if (showNameError()) {
+    <div id="newCategoryNameError" class="invalid-feedback d-block">{{ newCategoryForm.name().errors()[0].message }}</div>
+  }
+</form>
+
+<div class="border-top pt-3 mt-3 d-flex align-items-center justify-content-between">
+  <a
+    class="link-body-emphasis"
+    routerLink="/account"
+    routerLinkActive="fw-semibold"
+    ariaCurrentWhenActive="page"
+    (click)="navigated.emit()">
+    Account
+  </a>
+  <button type="button" class="btn btn-outline-secondary btn-sm" (click)="logout()">Log out</button>
+</div>

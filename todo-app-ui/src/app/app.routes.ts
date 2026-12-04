@@ -25,8 +25,8 @@ export const routes: Routes = [
         loadComponent: () => import('./features/tasks/task-list/task-list.component').then(m => m.TaskListComponent)
       },
       {
-        path: 'categories',
-        loadComponent: () => import('./features/categories/category-list/category-list.component').then(m => m.CategoryListComponent)
+        path: 'tasks/category/:categoryId',
+        loadComponent: () => import('./features/tasks/task-list/task-list.component').then(m => m.TaskListComponent)
       },
       {
         path: 'account',

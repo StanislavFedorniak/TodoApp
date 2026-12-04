@@ -9,6 +9,13 @@ describe('ShellComponent', () => {
   let httpTesting: HttpTestingController;
 
   beforeEach(async () => {
+    // jsdom does not implement matchMedia; the tests run as on a narrow screen.
+    vi.stubGlobal('matchMedia', vi.fn(() => ({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn()
+    })));
+
     await TestBed.configureTestingModule({
       imports: [ShellComponent],
       providers: [
@@ -23,29 +30,52 @@ describe('ShellComponent', () => {
     httpTesting = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => httpTesting.verify());
+  afterEach(() => {
+    httpTesting.verify();
+    vi.unstubAllGlobals();
+  });
 
-  it('should show navigation, a log out button and the main landmark', async () => {
+  async function render() {
     const fixture = TestBed.createComponent(ShellComponent);
     fixture.detectChanges();
     httpTesting.expectOne('http://localhost/api/Category').flush([]);
     await fixture.whenStable();
+    return { fixture, element: fixture.nativeElement as HTMLElement };
+  }
 
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('nav')).not.toBeNull();
-    expect(compiled.querySelector('button')?.textContent).toContain('Log out');
-    expect(compiled.querySelector('main#main')).not.toBeNull();
+  it('should render the skip link, sidebar navigation and main landmark', async () => {
+    const { element } = await render();
+
+    expect(element.querySelector('a[href="#main"]')?.textContent).toContain('Skip to main content');
+    expect(element.querySelector('nav[aria-label="Lists"]')).not.toBeNull();
+    expect(element.querySelector('main#main')).not.toBeNull();
   });
 
-  it('should show an error when categories fail to load', async () => {
-    const fixture = TestBed.createComponent(ShellComponent);
-    fixture.detectChanges();
-    httpTesting
-      .expectOne('http://localhost/api/Category')
-      .flush(null, { status: 500, statusText: 'Server Error' });
+  it('should open the sidebar as a modal and make the main area inert', async () => {
+    const { fixture, element } = await render();
+    const toggle = element.querySelector<HTMLButtonElement>('button[aria-controls="appSidebar"]')!;
+
+    toggle.click();
     await fixture.whenStable();
 
-    const alert = (fixture.nativeElement as HTMLElement).querySelector('.alert-danger');
-    expect(alert?.textContent).toContain('Failed to load categories.');
+    const sidebar = element.querySelector('#appSidebar')!;
+    expect(sidebar.classList).toContain('show');
+    expect(sidebar.getAttribute('aria-modal')).toBe('true');
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(element.querySelector('main')!.hasAttribute('inert')).toBe(true);
+  });
+
+  it('should close the sidebar on Escape and return focus to the toggle button', async () => {
+    const { fixture, element } = await render();
+    const toggle = element.querySelector<HTMLButtonElement>('button[aria-controls="appSidebar"]')!;
+
+    toggle.click();
+    await fixture.whenStable();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await fixture.whenStable();
+
+    expect(element.querySelector('#appSidebar')!.classList).not.toContain('show');
+    expect(element.querySelector('main')!.hasAttribute('inert')).toBe(false);
+    expect(document.activeElement).toBe(toggle);
   });
 });
