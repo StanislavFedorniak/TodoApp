@@ -1,5 +1,6 @@
 ﻿import {FormControl, FormGroup, ReactiveFormsModule} from '@angular/forms';
-import {Component, computed, inject, input, signal} from '@angular/core';
+import {NgTemplateOutlet} from '@angular/common';
+import {afterNextRender, Component, computed, ElementRef, inject, Injector, input, signal} from '@angular/core';
 import {RouterLink} from '@angular/router';
 import {TodoTask, TodoTaskUpdateDto} from '../../../core/models/task.model';
 import {CategoryStore} from '../../../core/stores/category.store';
@@ -10,12 +11,14 @@ import {TITLE_VALIDATORS} from '../task-title.validators';
 
 @Component ({
   selector: 'app-task-list',
-  imports: [ReactiveFormsModule, RouterLink, TaskFormComponent],
+  imports: [NgTemplateOutlet, ReactiveFormsModule, RouterLink, TaskFormComponent],
   templateUrl: './task-list.component.html'
 })
 export class TaskListComponent {
   private readonly taskStore = inject(TaskStore);
   private readonly categoryStore = inject(CategoryStore);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   // Bound from the :categoryId route parameter; undefined on /tasks.
   readonly categoryId = input<string>();
@@ -41,6 +44,16 @@ export class TaskListComponent {
   readonly visibleTasks = computed(() => {
     const id = this.categoryId();
     return id ? this.tasks().filter(t => t.categoryId === id) : this.tasks();
+  });
+
+  readonly activeTasks = computed(() => this.visibleTasks().filter(t => !t.isCompleted));
+  readonly completedTasks = computed(() => this.visibleTasks().filter(t => t.isCompleted));
+  readonly completedOpen = signal<boolean>(true);
+
+  readonly emptyMessage = computed(() => {
+    if (this.tasks().length === 0) return 'No tasks yet. Create one above!';
+    if (this.visibleTasks().length === 0) return 'No tasks in this list yet.';
+    return 'All tasks here are completed.';
   });
 
   readonly loading = this.taskStore.loading;
@@ -80,6 +93,7 @@ export class TaskListComponent {
     this.taskStore.update(task.id, updateDto)
       .pipe(finalize(() => this.trackingTaskId.set(null)))
       .subscribe({
+        next: () => this.focusTaskSwitch(task.id),
         error: (err: unknown) => {
           this.error.set('Failed to update task status');
           console.error('Error updating task status', err);
@@ -140,5 +154,14 @@ export class TaskListComponent {
           console.error('Error deleting task', err);
         }
       });
+  }
+
+  // Toggling moves the task to the other section and re-creates its switch, so focus would drop to the body.
+  private focusTaskSwitch(taskId: string): void {
+    this.completedOpen.set(true);
+    afterNextRender(
+      () => this.host.nativeElement.querySelector<HTMLInputElement>(`#check-${taskId}`)?.focus(),
+      { injector: this.injector }
+    );
   }
 }

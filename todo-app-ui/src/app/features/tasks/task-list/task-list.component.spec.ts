@@ -125,4 +125,36 @@ describe('TaskListComponent', () => {
     expect(titles(element)).toEqual(['Report']);
     expect(select.selectedOptions[0].textContent?.trim()).toBe('Work');
   });
+
+  it('should move a completed task into the collapsible Completed section', async () => {
+    loadStores([work], [report, milk]);
+    const { harness, element } = await open('/tasks');
+    const completedSection = () => element.querySelector<HTMLElement>('#completedTasks');
+
+    expect(completedSection()).toBeNull();
+
+    element.querySelector<HTMLInputElement>('#check-t2')!.click();
+    httpTesting.expectOne({ method: 'PUT', url: `${API}/TodoTask/t2` }).flush(null);
+    await harness.fixture.whenStable();
+
+    const toggle = element.querySelector<HTMLButtonElement>('button[aria-controls="completedTasks"]')!;
+    expect(toggle.textContent).toContain('Completed');
+    expect(toggle.textContent).toContain('1');
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(completedSection()!.textContent).toContain('Buy milk');
+    expect(document.activeElement?.id).toBe('check-t2');
+
+    toggle.click();
+    await harness.fixture.whenStable();
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(completedSection()!.hidden).toBe(true);
+  });
+
+  it('should say when every task in the list is completed', async () => {
+    loadStores([work], [{ ...report, isCompleted: true }]);
+    const { element } = await open('/tasks/category/c1');
+
+    expect(element.textContent).toContain('All tasks here are completed.');
+  });
 });

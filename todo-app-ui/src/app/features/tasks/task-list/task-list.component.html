@@ -25,138 +25,158 @@
       </div>
     } @else {
       <div class="row g-3">
-        @for (task of visibleTasks(); track task.id) {
-          <div class="col-12">
-            <div class="card h-100" [class.border-success]="task.isCompleted">
-              <div class="card-body d-flex flex-column gap-3">
-                @if (editingTaskId() === task.id) {
-                  <form [formGroup]="editForm" (ngSubmit)="saveEdit(task)" class="w-100">
-                    <div class="row g-3">
-                      <div class="col-md-4">
-                        <label [for]="'edit-title-' + task.id" class="visually-hidden">Title</label>
-                        <input
-                          type="text"
-                          [id]="'edit-title-' + task.id"
-                          class="form-control"
-                          formControlName="title"
-                          placeholder="Task title"
-                          [class.is-invalid]="showEditTitleError()"
-                          [attr.aria-invalid]="showEditTitleError()"
-                          [attr.aria-describedby]="showEditTitleError() ? 'edit-title-error-' + task.id : null">
-                        @if (showEditTitleError()) {
-                          <div [id]="'edit-title-error-' + task.id" class="invalid-feedback" role="alert">
-                            Title is required.
-                          </div>
-                        }
-                      </div>
-
-                      <div class="col-md-3">
-                        <label [for]="'edit-category-' + task.id" class="visually-hidden">Category</label>
-                        <select [id]="'edit-category-' + task.id" class="form-select" formControlName="categoryId">
-                          <option [ngValue]="null">No Category</option>
-                          @for (category of categories(); track category.id) {
-                            <option [ngValue]="category.id">{{ category.name }}</option>
-                          }
-                        </select>
-                      </div>
-
-                      <div class="col-md-3">
-                        <label [for]="'edit-description-' + task.id" class="visually-hidden">Description</label>
-                        <input
-                          type="text"
-                          [id]="'edit-description-' + task.id"
-                          class="form-control"
-                          formControlName="description"
-                          placeholder="Description">
-                      </div>
-
-                      <div class="col-md-2 d-flex gap-2">
-                        <button
-                          type="submit"
-                          class="btn btn-success btn-sm w-50"
-                          [disabled]="editForm.invalid || trackingTaskId() === task.id"
-                          [attr.aria-label]="'Save changes to ' + task.title">
-                          @if (trackingTaskId() === task.id) {
-                            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
-                          } @else {
-                            Save
-                          }
-                        </button>
-                        <button
-                          type="button"
-                          class="btn btn-secondary btn-sm w-50"
-                          [disabled]="trackingTaskId() === task.id"
-                          (click)="cancelEdit()"
-                          [attr.aria-label]="'Cancel editing ' + task.title">
-                          Cancel
-                        </button>
-                      </div>
-                    </div>
-                  </form>
-                } @else {
-                  <div class="d-flex align-items-center justify-content-between w-100">
-                    <div class="d-flex align-items-center gap-3 w-100">
-                      <div class="form-check form-switch fs-4 mb-0">
-                        <input
-                          class="form-check-input mt-0"
-                          type="checkbox"
-                          role="switch"
-                          [id]="'check-' + task.id"
-                          [checked]="task.isCompleted"
-                          [disabled]="trackingTaskId() === task.id"
-                          [attr.aria-label]="'Completed: ' + task.title"
-                          (change)="toggleStatus(task)">
-                      </div>
-
-                      <div class="ms-2">
-                        <h5 class="card-title mb-1" [class.text-decoration-line-through]="task.isCompleted" [class.text-muted]="task.isCompleted">
-                          {{ task.title }}
-                        </h5>
-                        <p class="card-text mb-0 text-muted small">
-                          @let name = categoryName(task.categoryId);
-                          @if (name) {
-                            <span class="badge bg-secondary me-2">{{ name }}</span>
-                          }
-                          {{ task.description }}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div class="d-flex gap-2 ms-3">
-                      <button
-                        class="btn btn-outline-primary btn-sm"
-                        [disabled]="trackingTaskId() === task.id"
-                        (click)="startEdit(task)"
-                        [attr.aria-label]="'Edit task ' + task.title">
-                        Edit
-                      </button>
-                      <button
-                        class="btn btn-outline-danger btn-sm"
-                        [disabled]="trackingTaskId() === task.id"
-                        (click)="deleteTask(task.id)"
-                        [attr.aria-label]="'Delete task ' + task.title">
-                        @if (trackingTaskId() === task.id) {
-                          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
-                        } @else {
-                          Delete
-                        }
-                      </button>
-                    </div>
-                  </div>
-                }
-              </div>
-            </div>
-          </div>
+        @for (task of activeTasks(); track task.id) {
+          <ng-container *ngTemplateOutlet="taskCard; context: { $implicit: task }" />
         } @empty {
           <div class="col-12 text-center text-muted py-5">
-            @if (tasks().length === 0) {
-              <p class="mb-0 fs-5">No tasks yet. Create one above!</p>
-            } @else {
-              <p class="mb-0 fs-5">No tasks in this list yet.</p>
-            }
+            <p class="mb-0 fs-5">{{ emptyMessage() }}</p>
           </div>
         }
       </div>
+
+      @if (completedTasks().length > 0) {
+        <h3 class="h6 mt-4 mb-3">
+          <button
+            type="button"
+            class="btn btn-link text-body text-decoration-none p-0 fw-semibold"
+            aria-controls="completedTasks"
+            [attr.aria-expanded]="completedOpen()"
+            (click)="completedOpen.set(!completedOpen())">
+            <span aria-hidden="true">@if (completedOpen()) {&#9662;} @else {&#9656;}</span>
+            Completed
+            <span class="badge text-bg-secondary ms-1">{{ completedTasks().length }}</span>
+          </button>
+        </h3>
+        <div id="completedTasks" class="row g-3" [hidden]="!completedOpen()">
+          @for (task of completedTasks(); track task.id) {
+            <ng-container *ngTemplateOutlet="taskCard; context: { $implicit: task }" />
+          }
+        </div>
+      }
     }
   }
 </div>
+
+<ng-template #taskCard let-task>
+  <div class="col-12">
+    <div class="card h-100" [class.border-success]="task.isCompleted">
+      <div class="card-body d-flex flex-column gap-3">
+        @if (editingTaskId() === task.id) {
+          <form [formGroup]="editForm" (ngSubmit)="saveEdit(task)" class="w-100">
+            <div class="row g-3">
+              <div class="col-md-4">
+                <label [for]="'edit-title-' + task.id" class="visually-hidden">Title</label>
+                <input
+                  type="text"
+                  [id]="'edit-title-' + task.id"
+                  class="form-control"
+                  formControlName="title"
+                  placeholder="Task title"
+                  [class.is-invalid]="showEditTitleError()"
+                  [attr.aria-invalid]="showEditTitleError()"
+                  [attr.aria-describedby]="showEditTitleError() ? 'edit-title-error-' + task.id : null">
+                @if (showEditTitleError()) {
+                  <div [id]="'edit-title-error-' + task.id" class="invalid-feedback" role="alert">
+                    Title is required.
+                  </div>
+                }
+              </div>
+
+              <div class="col-md-3">
+                <label [for]="'edit-category-' + task.id" class="visually-hidden">Category</label>
+                <select [id]="'edit-category-' + task.id" class="form-select" formControlName="categoryId">
+                  <option [ngValue]="null">No Category</option>
+                  @for (category of categories(); track category.id) {
+                    <option [ngValue]="category.id">{{ category.name }}</option>
+                  }
+                </select>
+              </div>
+
+              <div class="col-md-3">
+                <label [for]="'edit-description-' + task.id" class="visually-hidden">Description</label>
+                <input
+                  type="text"
+                  [id]="'edit-description-' + task.id"
+                  class="form-control"
+                  formControlName="description"
+                  placeholder="Description">
+              </div>
+
+              <div class="col-md-2 d-flex gap-2">
+                <button
+                  type="submit"
+                  class="btn btn-success btn-sm w-50"
+                  [disabled]="editForm.invalid || trackingTaskId() === task.id"
+                  [attr.aria-label]="'Save changes to ' + task.title">
+                  @if (trackingTaskId() === task.id) {
+                    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                  } @else {
+                    Save
+                  }
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-sm w-50"
+                  [disabled]="trackingTaskId() === task.id"
+                  (click)="cancelEdit()"
+                  [attr.aria-label]="'Cancel editing ' + task.title">
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </form>
+        } @else {
+          <div class="d-flex align-items-center justify-content-between w-100">
+            <div class="d-flex align-items-center gap-3 w-100">
+              <div class="form-check form-switch fs-4 mb-0">
+                <input
+                  class="form-check-input mt-0"
+                  type="checkbox"
+                  role="switch"
+                  [id]="'check-' + task.id"
+                  [checked]="task.isCompleted"
+                  [disabled]="trackingTaskId() === task.id"
+                  [attr.aria-label]="'Completed: ' + task.title"
+                  (change)="toggleStatus(task)">
+              </div>
+
+              <div class="ms-2">
+                <h5 class="card-title mb-1" [class.text-decoration-line-through]="task.isCompleted" [class.text-muted]="task.isCompleted">
+                  {{ task.title }}
+                </h5>
+                <p class="card-text mb-0 text-muted small">
+                  @let name = categoryName(task.categoryId);
+                  @if (name) {
+                    <span class="badge bg-secondary me-2">{{ name }}</span>
+                  }
+                  {{ task.description }}
+                </p>
+              </div>
+            </div>
+
+            <div class="d-flex gap-2 ms-3">
+              <button
+                class="btn btn-outline-primary btn-sm"
+                [disabled]="trackingTaskId() === task.id"
+                (click)="startEdit(task)"
+                [attr.aria-label]="'Edit task ' + task.title">
+                Edit
+              </button>
+              <button
+                class="btn btn-outline-danger btn-sm"
+                [disabled]="trackingTaskId() === task.id"
+                (click)="deleteTask(task.id)"
+                [attr.aria-label]="'Delete task ' + task.title">
+                @if (trackingTaskId() === task.id) {
+                  <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                } @else {
+                  Delete
+                }
+              </button>
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+</ng-template>
