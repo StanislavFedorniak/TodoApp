@@ -8,6 +8,7 @@ import { TodoTask } from '../../../core/models/task.model';
 import { CategoryStore } from '../../../core/stores/category.store';
 import { TaskStore } from '../../../core/stores/task.store';
 import { API_URL } from '../../../core/tokens/api-url.token';
+import { ConfirmDialogService } from '../../../shared/confirm-dialog/confirm-dialog.service';
 import { ToastService } from '../../../shared/toast/toast.service';
 import { SidebarComponent } from './sidebar.component';
 
@@ -159,15 +160,29 @@ describe('SidebarComponent', () => {
     expect(findList(element, 'Work')).toBeDefined();
   });
 
-  it('should clear a deleted category from its tasks', async () => {
+  it('should clear a deleted category from its tasks after confirmation', async () => {
     const { fixture, element } = await render();
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const confirm = vi.spyOn(TestBed.inject(ConfirmDialogService), 'confirm').mockResolvedValue(true);
 
     element.querySelector<HTMLButtonElement>('button[aria-label="Delete category Work"]')!.click();
+    await fixture.whenStable();
+
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Delete category?' }));
     httpTesting.expectOne({ method: 'DELETE', url: `${ENDPOINT}/c1` }).flush(null);
     await fixture.whenStable();
 
     expect(TestBed.inject(TaskStore).tasks()).toEqual([{ ...report, categoryId: null }]);
+  });
+
+  it('should keep a category when deletion is not confirmed', async () => {
+    const { fixture, element } = await render();
+    vi.spyOn(TestBed.inject(ConfirmDialogService), 'confirm').mockResolvedValue(false);
+
+    element.querySelector<HTMLButtonElement>('button[aria-label="Delete category Work"]')!.click();
+    await fixture.whenStable();
+
+    httpTesting.expectNone({ method: 'DELETE', url: `${ENDPOINT}/c1` });
+    expect(findList(element, 'Work')).toBeDefined();
   });
 
   it('should show active task counts and update them when a task is completed', async () => {

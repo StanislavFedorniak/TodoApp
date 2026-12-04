@@ -1,0 +1,9 @@
+.confirm-dialog {
+  width: min(30rem, calc(100% - 2rem));
+  color: var(--bs-body-color);
+  background-color: var(--bs-body-bg);
+}
+
+.confirm-dialog::backdrop {
+  background-color: rgb(0 0 0 / 50%);
+}

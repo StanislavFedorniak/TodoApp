@@ -7,6 +7,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { CategoryStore } from '../../../core/stores/category.store';
 import { TaskStore } from '../../../core/stores/task.store';
 import { notifyActionError } from '../../../core/utils/notify-action-error';
+import { ConfirmDialogService } from '../../../shared/confirm-dialog/confirm-dialog.service';
 import { ToastService } from '../../../shared/toast/toast.service';
 
 interface CategoryName {
@@ -32,6 +33,7 @@ export class SidebarComponent {
   private readonly taskStore = inject(TaskStore);
   private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
+  private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -151,9 +153,14 @@ export class SidebarComponent {
     );
   }
 
-  deleteCategory(category: Category): void {
+  async deleteCategory(category: Category): Promise<void> {
     // The backend sets CategoryId to NULL on related tasks (DeleteBehavior.SetNull), so the tasks are kept.
-    if (!confirm(`Delete category "${category.name}"? Its tasks will be kept without a category.`)) return;
+    const confirmed = await this.confirmDialog.confirm({
+      title: 'Delete category?',
+      message: `"${category.name}" will be deleted. Its tasks will be kept without a category.`,
+      confirmLabel: 'Delete'
+    });
+    if (!confirmed) return;
 
     const id = category.id;
     const wasActive = this.router.url === `/tasks/category/${id}`;
