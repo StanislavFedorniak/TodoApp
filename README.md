@@ -4,27 +4,27 @@
 
 A full-stack task manager inspired by the UX of Microsoft To Do. It pairs a layered **ASP.NET Core Web API** with an **Angular** single-page client, and is built as a deliberate exercise in clean architecture, modern Angular (signals, standalone components) and accessibility.
 
-> **Status:** active development. Core CRUD for tasks and categories works end to end, and the API is protected by JWT authentication with per-user data isolation. The Angular client does not have login yet, so it cannot call the protected endpoints; navigation, filtering and a details panel are on the roadmap below.
+> **Status:** active development. The client and the API work end to end: sign in, manage categories in the sidebar, create and edit tasks. Every user sees only their own data. Filtering by category, toasts and a task details panel are on the roadmap below.
 
 ## Features
 
-- Create, edit, complete and delete **tasks** (title, description, category)
-- Create and delete **categories** and assign tasks to them
-- Inline task editing with validation (whitespace-only titles are rejected)
-- Delete confirmation and visible error states for failed requests
-- Accessible UI: labelled form fields, descriptive `aria-label`s, `aria-live` error messages
-- Swagger UI for exploring the API
-- JWT authentication (register, login, account deletion) with per-user data isolation
-- Rate limiting on login and account deletion against password brute-forcing
+- **Accounts:** register, sign in, sign out and delete the account (password required); protected routes redirect to sign-in, and an expired or rejected token signs the user out
+- **Tasks:** create, edit, complete and delete (title, description, category); whitespace-only titles are rejected
+- **Categories:** a sidebar lists them next to "All tasks"; create and delete them in place (tasks of a deleted category are kept without one)
+- **Responsive layout:** on narrow screens the sidebar becomes an off-canvas panel
+- **Accessibility:** skip link, `nav` / `main` landmarks, `aria-current` on the active list, labelled fields, `aria-live` errors, managed focus when the panel opens and closes, the rest of the page is `inert` while it is open
+- **API:** JWT authentication with per-user data isolation, rate limiting on login and account deletion, Swagger UI
 
 ## Tech stack
 
 | Layer | Technologies |
 |---|---|
-| Frontend | Angular 22, TypeScript (strict), RxJS, Signals, Reactive Forms, Bootstrap 5.3 |
+| Frontend | Angular 22, TypeScript (strict), RxJS, Signals, Signal Forms and Reactive Forms, Bootstrap 5.3 |
 | Backend | ASP.NET Core Web API (.NET 10), C# |
 | Data | Entity Framework Core, SQL Server (LocalDB for development), EF migrations |
+| Tests | xUnit with `WebApplicationFactory` (API), Vitest (client) |
 | API docs | Swagger / OpenAPI |
+| Delivery | Docker, Docker Compose, GitHub Actions |
 
 ## Architecture
 
@@ -47,17 +47,26 @@ TodoApp.Data       AppDbContext, entity configuration, migrations
 
 ```
 todo-app-ui/src/app
-├── core/        models, services, injection tokens
-├── features/
-│   ├── categories/   category list and creation form
-│   └── tasks/        task list, task creation form, shared title validators
-└── shared/      reusable components
+├── core/
+│   ├── guards/         authGuard for protected routes
+│   ├── interceptors/   adds the JWT, signs out on 401
+│   ├── models/         DTO interfaces
+│   ├── services/       HTTP services, AuthService (session in a signal)
+│   ├── stores/         CategoryStore: the single source of the category list
+│   ├── tokens/         API_URL injection token
+│   └── utils/          error message helper
+└── features/
+    ├── account/        account deletion
+    ├── auth/           login and register pages
+    ├── layout/         shell (layout, off-canvas) and sidebar
+    └── tasks/          task list, task creation form, shared title validators
 ```
 
+- **Shell as a route.** `ShellComponent` is the component of the guarded `''` route; protected pages render inside it, while `/login` and `/register` sit outside and never show the sidebar.
+- **Scoped store.** `CategoryStore` is provided by the shell rather than in root, so it is discarded on sign-out and the next user never sees the previous user's categories. The sidebar and the task list read from it, so categories are loaded once.
 - Standalone components with `input()` / `output()` and `inject()`; no NgModules.
-- Local state in signals, derived data in `computed()`.
-- Independent requests are combined with `forkJoin`; loading flags reset in `finalize`.
-- Immutable state updates after each response instead of reloading whole lists.
+- Local state in signals, derived data in `computed()`; new forms use Signal Forms.
+- Loading flags reset in `finalize`; state is updated immutably after each response instead of reloading whole lists.
 - Native control flow (`@if`, `@for` with `track`).
 
 ## REST API
@@ -175,21 +184,28 @@ Data lives in the `sqldata` volume: `docker compose down` keeps it, `docker comp
 ```bash
 dotnet build TodoApp.sln
 dotnet test TodoApp.sln
-cd todo-app-ui && npm run build
+cd todo-app-ui && npm run build && npm test
 ```
 
-The backend integration tests run against a real LocalDB database `TodoAppDb_Tests` with the same migrations as production, so they need SQL Server LocalDB.
+- `TodoApp.Tests`: integration tests against a real LocalDB database `TodoAppDb_Tests` with the same migrations as production, so they need SQL Server LocalDB. In CI they run against SQL Server from the `TODOAPP_TESTS_CONNECTION` variable.
+- `TodoApp.UnitTests`: fast tests without a database (mapping, settings validation, JWT generation, the exception handler).
+- `todo-app-ui`: Vitest component and store tests (`npm test`).
+
+GitHub Actions runs the backend and the client jobs on every push and pull request to `main`.
 
 ## Roadmap
 
-- [ ] App shell with a category sidebar and routing
-- [ ] Shared category store (single source of truth for the sidebar and task list)
+- [x] Authentication in the client (login and register pages, token interceptor, route guard)
+- [x] App shell with a category sidebar and routing
+- [x] Shared category store (single source of truth for the sidebar and task list)
+- [ ] Inline category rename in the sidebar
 - [ ] Filtering by category via the URL, active / completed sections
-- [ ] Toast notifications and an HTTP error interceptor
+- [ ] Toast notifications and unified error handling
 - [ ] Task details panel with managed focus
-- [ ] Unit tests and automated accessibility (AXE) checks
-- [ ] Authentication in the client (login and register pages, token interceptor, route guard); the API side is done
+- [ ] End-to-end tests (Playwright) and automated accessibility (AXE) checks
+- [ ] Containerized client (nginx)
 - [ ] Importance flag, due dates and smart lists (requires backend changes)
+- [ ] Cloud deployment
 
 ## Project structure
 
@@ -200,6 +216,9 @@ The backend integration tests run against a real LocalDB database `TodoAppDb_Tes
 ├── TodoApp.Core/       Domain model and contracts
 ├── TodoApp.Data/       EF Core context and migrations
 ├── TodoApp.Tests/      Integration tests (xUnit, WebApplicationFactory)
+├── TodoApp.UnitTests/  Unit tests without a database
 ├── TodoApp.sln
+├── Dockerfile          API image
+├── docker-compose.yml  API + SQL Server
 └── todo-app-ui/        Angular client
 ```
