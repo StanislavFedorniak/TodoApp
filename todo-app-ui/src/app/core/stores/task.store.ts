@@ -1,4 +1,4 @@
-import { inject, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 import { finalize, Observable, tap } from 'rxjs';
 import { TodoTask, TodoTaskCreateDto, TodoTaskUpdateDto } from '../models/task.model';
 import { TodoTaskService } from '../services/todo-task.service';
@@ -12,6 +12,18 @@ export class TaskStore {
   private readonly state = signal<TodoTask[]>([]);
 
   readonly tasks = this.state.asReadonly();
+
+  readonly activeCount = computed(() => this.state().filter(t => !t.isCompleted).length);
+
+  readonly activeCountByCategory = computed(() => {
+    const counts = new Map<string, number>();
+    for (const task of this.state()) {
+      if (!task.isCompleted && task.categoryId) {
+        counts.set(task.categoryId, (counts.get(task.categoryId) ?? 0) + 1);
+      }
+    }
+    return counts;
+  });
 
   private readonly loadingState = signal<boolean>(false);
   private readonly loadErrorState = signal<string | null>(null);

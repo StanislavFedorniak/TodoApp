@@ -53,10 +53,15 @@ describe('SidebarComponent', () => {
     return { fixture, element: fixture.nativeElement as HTMLElement };
   }
 
+  // The first span holds the list's name; the rest of the link is its active-task count.
+  const listName = (link: Element | null | undefined) => link?.querySelector('span')?.textContent?.trim();
+  const findList = (element: HTMLElement, name: string) =>
+    Array.from(element.querySelectorAll('nav a')).find(a => listName(a) === name);
+
   it('should list categories as links to their task routes', async () => {
     const { element } = await render();
 
-    const link = Array.from(element.querySelectorAll('a')).find(a => a.textContent?.trim() === 'Work');
+    const link = findList(element, 'Work');
     expect(link?.getAttribute('href')).toBe('/tasks/category/c1');
     expect(element.querySelector('button[aria-label="Delete category Work"]')).not.toBeNull();
   });
@@ -68,7 +73,7 @@ describe('SidebarComponent', () => {
     await fixture.whenStable();
 
     const current = element.querySelector('a[aria-current="page"]');
-    expect(current?.textContent?.trim()).toBe('Work');
+    expect(listName(current)).toBe('Work');
   });
 
   it('should add a created category to the list', async () => {
@@ -85,7 +90,7 @@ describe('SidebarComponent', () => {
       .flush({ id: 'c2', name: 'Home' });
     await fixture.whenStable();
 
-    const names = Array.from(element.querySelectorAll('nav a')).map(a => a.textContent?.trim());
+    const names = Array.from(element.querySelectorAll('nav a')).map(listName);
     expect(names).toEqual(['All tasks', 'Work', 'Home']);
     expect(input.value).toBe('');
   });
@@ -129,8 +134,7 @@ describe('SidebarComponent', () => {
     await fixture.whenStable();
 
     expect(element.querySelector('#renameCategory-c1')).toBeNull();
-    const link = Array.from(element.querySelectorAll('nav a')).find(a => a.textContent?.trim() === 'Work');
-    expect(link).toBeDefined();
+    expect(findList(element, 'Work')).toBeDefined();
   });
 
   it('should clear a deleted category from its tasks', async () => {
@@ -142,5 +146,21 @@ describe('SidebarComponent', () => {
     await fixture.whenStable();
 
     expect(TestBed.inject(TaskStore).tasks()).toEqual([{ ...report, categoryId: null }]);
+  });
+
+  it('should show active task counts and update them when a task is completed', async () => {
+    const { fixture, element } = await render();
+
+    expect(findList(element, 'All tasks')?.getAttribute('aria-label')).toBe('All tasks, 1 active');
+    expect(findList(element, 'Work')?.getAttribute('aria-label')).toBe('Work, 1 active');
+    expect(findList(element, 'Work')?.querySelector('.badge')?.textContent?.trim()).toBe('1');
+
+    TestBed.inject(TaskStore).update('t1', { ...report, isCompleted: true }).subscribe();
+    httpTesting.expectOne({ method: 'PUT', url: `${TASKS_ENDPOINT}/t1` }).flush(null);
+    await fixture.whenStable();
+
+    expect(findList(element, 'All tasks')?.hasAttribute('aria-label')).toBe(false);
+    expect(findList(element, 'Work')?.hasAttribute('aria-label')).toBe(false);
+    expect(findList(element, 'Work')?.querySelector('.badge')).toBeNull();
   });
 });

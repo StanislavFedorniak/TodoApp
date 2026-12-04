@@ -3,13 +3,17 @@
     <li class="nav-item">
       <a
         #allTasksLink
-        class="nav-link"
+        class="nav-link d-flex align-items-center"
         routerLink="/tasks"
         routerLinkActive="active"
         [routerLinkActiveOptions]="{ exact: true }"
         ariaCurrentWhenActive="page"
+        [attr.aria-label]="listLabel('All tasks', activeCount())"
         (click)="navigated.emit()">
-        All tasks
+        <span class="flex-grow-1">All tasks</span>
+        @if (activeCount() > 0) {
+          <span class="badge rounded-pill bg-body-secondary text-body ms-2" aria-hidden="true">{{ activeCount() }}</span>
+        }
       </a>
     </li>
   </ul>
@@ -65,13 +69,18 @@
           </li>
         } @else {
           <li class="nav-item d-flex align-items-center">
+            @let count = categoryActiveCount(category.id);
             <a
-              class="nav-link flex-grow-1 text-truncate"
+              class="nav-link flex-grow-1 d-flex align-items-center overflow-hidden"
               [routerLink]="['/tasks/category', category.id]"
               routerLinkActive="active"
               ariaCurrentWhenActive="page"
+              [attr.aria-label]="listLabel(category.name, count)"
               (click)="navigated.emit()">
-              {{ category.name }}
+              <span class="flex-grow-1 text-truncate">{{ category.name }}</span>
+              @if (count > 0) {
+                <span class="badge rounded-pill bg-body-secondary text-body ms-2" aria-hidden="true">{{ count }}</span>
+              }
             </a>
             <button
               type="button"

@@ -69,6 +69,16 @@ describe('TaskStore', () => {
     expect(store.tasks()).toEqual([milk]);
   });
 
+  it('should count active tasks in total and per category', () => {
+    const draft: TodoTask = { id: '3', title: 'Draft', description: null, isCompleted: false, categoryId: 'work' };
+    store.create({ title: 'Draft', categoryId: 'work' }).subscribe();
+    httpTesting.expectOne({ method: 'POST', url: ENDPOINT }).flush(draft);
+
+    expect(store.activeCount()).toBe(2);
+    expect(store.activeCountByCategory().get('work')).toBe(2);
+    expect(store.activeCountByCategory().has('home')).toBe(false);
+  });
+
   it('should clear a deleted category from its tasks', () => {
     store.detachCategory('work');
 
