@@ -5,6 +5,11 @@ interface ProblemDetails {
   errors?: Record<string, string[]>;
 }
 
+// Failures that do not depend on what the user was doing; the error interceptor reports them once, globally.
+export function isGlobalHttpError(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && (error.status === 0 || error.status >= 500);
+}
+
 export function getHttpErrorMessage(error: unknown, fallback: string): string {
   if (!(error instanceof HttpErrorResponse)) {
     return fallback;
@@ -12,6 +17,11 @@ export function getHttpErrorMessage(error: unknown, fallback: string): string {
 
   if (error.status === 0) {
     return 'Cannot reach the server. Check your connection and try again.';
+  }
+
+  // A 5xx body describes the server's internals, not anything the user can act on.
+  if (error.status >= 500) {
+    return 'Something went wrong on the server. Try again later.';
   }
 
   if (error.status === 429) {

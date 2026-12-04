@@ -1,7 +1,8 @@
 ﻿import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { API_URL } from '../tokens/api-url.token';
+import { skipGlobalErrorToast } from '../tokens/skip-global-error-toast.token';
 import {TodoTask, TodoTaskCreateDto, TodoTaskUpdateDto} from '../models/task.model';
 
 @Injectable ({
@@ -13,7 +14,7 @@ export class TodoTaskService {
   private readonly endpoint = `${this.apiUrl}/TodoTask`
 
   getAll(): Observable<TodoTask[]> {
-    return this.http.get<TodoTask[]>(this.endpoint);
+    return this.http.get<TodoTask[]>(this.endpoint, { context: skipGlobalErrorToast() });
   }
 
   getById(id: string): Observable<TodoTask> {
