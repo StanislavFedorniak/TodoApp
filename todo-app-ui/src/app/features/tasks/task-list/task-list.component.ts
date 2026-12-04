@@ -1,10 +1,9 @@
 ﻿import {FormControl, FormGroup, ReactiveFormsModule} from '@angular/forms';
-import {Component, computed, inject, OnInit, signal} from '@angular/core';
+import {Component, inject, OnInit, signal} from '@angular/core';
 import {TodoTaskService} from '../../../core/services/todo-task.service';
 import {TodoTask, TodoTaskUpdateDto} from '../../../core/models/task.model';
-import {Category} from '../../../core/models/category.model';
-import {CategoryService} from '../../../core/services/category.service';
-import {finalize, forkJoin} from 'rxjs';
+import {CategoryStore} from '../../../core/stores/category.store';
+import {finalize} from 'rxjs';
 import {TaskFormComponent} from '../task-form/task-form.component';
 import {TITLE_VALIDATORS} from '../task-title.validators';
 
@@ -15,14 +14,10 @@ import {TITLE_VALIDATORS} from '../task-title.validators';
 })
 export class TaskListComponent implements OnInit{
   private readonly todoTaskService = inject(TodoTaskService);
-  private readonly categoryService = inject(CategoryService);
+  private readonly categoryStore = inject(CategoryStore);
 
   readonly tasks = signal<TodoTask[]>([]);
-  readonly categories = signal<Category[]>([]);
-
-  private readonly categoryNames = computed(
-    () => new Map(this.categories().map(c => [c.id, c.name]))
-  );
+  readonly categories = this.categoryStore.categories;
 
   readonly loading = signal<boolean>(false);
   readonly error = signal<string | null>(null);
@@ -36,28 +31,22 @@ export class TaskListComponent implements OnInit{
   });
 
   ngOnInit(): void {
-    this.loadData();
+    this.loadTasks();
   }
 
-  loadData(): void {
+  loadTasks(): void {
     this.loading.set(true);
     this.error.set(null);
 
-    forkJoin({
-      categories: this.categoryService.getAll(),
-      tasks: this.todoTaskService.getAll()
-    })
+    this.todoTaskService.getAll()
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
-        next: ({ categories, tasks }) => {
-          this.categories.set(categories);
-          this.tasks.set(tasks);
-        },
+        next: tasks => this.tasks.set(tasks),
         error: (err: unknown) => {
-          this.error.set('Failed to load data.');
-          console.error('Error loading data', err);
+          this.error.set('Failed to load tasks.');
+          console.error('Error loading tasks', err);
         }
-    })
+      });
   }
 
   // The edit form starts valid, so the error is shown as soon as the user empties the title, not only on blur.
@@ -68,7 +57,7 @@ export class TaskListComponent implements OnInit{
 
   categoryName(categoryId: string | null): string | null {
      if (!categoryId) return null;
-     return this.categoryNames().get(categoryId) ?? null;
+     return this.categoryStore.names().get(categoryId) ?? null;
   }
 
   onTaskCreated(task: TodoTask): void {

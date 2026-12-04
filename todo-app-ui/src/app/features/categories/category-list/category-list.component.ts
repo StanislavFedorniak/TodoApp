@@ -1,7 +1,7 @@
-﻿import { Component, inject, OnInit, signal } from '@angular/core';
+﻿import { Component, inject, signal } from '@angular/core';
 import { ReactiveFormsModule, FormControl, FormGroup, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
-import { CategoryService } from '../../../core/services/category.service';
+import { CategoryStore } from '../../../core/stores/category.store';
 import { Category, CategoryCreateDto } from '../../../core/models/category.model';
 
 @Component({
@@ -9,11 +9,11 @@ import { Category, CategoryCreateDto } from '../../../core/models/category.model
   imports: [ReactiveFormsModule],
   templateUrl: './category-list.component.html'
 })
-export class CategoryListComponent implements OnInit {
-  private readonly categoryService = inject(CategoryService);
+export class CategoryListComponent {
+  private readonly categoryStore = inject(CategoryStore);
 
-  readonly categories = signal<Category[]>([]);
-  readonly loading = signal<boolean>(false);
+  readonly categories = this.categoryStore.categories;
+  readonly loading = this.categoryStore.loading;
   readonly error = signal<string | null>(null);
 
   readonly isSubmitting = signal<boolean>(false);
@@ -23,27 +23,6 @@ export class CategoryListComponent implements OnInit {
     name: new FormControl('', { nonNullable: true, validators: [Validators.required] })
   });
 
-  ngOnInit(): void {
-    this.loadCategories();
-  }
-
-  loadCategories(): void {
-    this.loading.set(true);
-    this.error.set(null);
-
-    this.categoryService.getAll()
-      .pipe(finalize(() => this.loading.set(false)))
-      .subscribe({
-        next: (data: Category[]) => {
-          this.categories.set(data);
-        },
-        error: (err: unknown) => {
-          this.error.set('Failed to load categories.');
-          console.error('Error loading categories:', err);
-        }
-      });
-  }
-
   addCategory(): void {
     if (this.categoryForm.invalid) return;
 
@@ -52,13 +31,10 @@ export class CategoryListComponent implements OnInit {
 
     const newCategory: CategoryCreateDto = { name: this.categoryForm.controls.name.value };
 
-    this.categoryService.create(newCategory)
+    this.categoryStore.create(newCategory)
       .pipe(finalize(() => this.isSubmitting.set(false)))
       .subscribe({
-        next: (createdCategory: Category) => {
-          this.categories.update(cats => [...cats, createdCategory]);
-          this.categoryForm.reset();
-        },
+        next: () => this.categoryForm.reset(),
         error: (err: unknown) => {
           this.error.set('Failed to create category.');
           console.error('Error creating category:', err);
@@ -74,12 +50,9 @@ export class CategoryListComponent implements OnInit {
     this.deletingCategoryId.set(id);
     this.error.set(null);
 
-    this.categoryService.delete(id)
+    this.categoryStore.delete(id)
       .pipe(finalize(() => this.deletingCategoryId.set(null)))
       .subscribe({
-        next: () => {
-          this.categories.update(cats => cats.filter(c => c.id !== id));
-        },
         error: (err: unknown) => {
           this.error.set('Failed to delete category.');
           console.error('Error deleting category:', err);
