@@ -7,6 +7,8 @@ export interface ToastOptions {
   message: string;
   kind?: ToastKind;
   actionLabel?: string;
+  // Names the action's target when several toasts could show the same label ("Undo deleting Buy milk").
+  actionAriaLabel?: string;
   // Milliseconds; null keeps the toast until the user closes it.
   duration?: number | null;
 }
@@ -16,6 +18,7 @@ export interface Toast {
   message: string;
   kind: ToastKind;
   actionLabel: string | null;
+  actionAriaLabel: string | null;
 }
 
 export interface ToastRef {
@@ -65,7 +68,7 @@ export class ToastService {
     }
 
     const id = this.nextId++;
-    const toast: Toast = { id, message: options.message, kind, actionLabel };
+    const toast: Toast = { id, message: options.message, kind, actionLabel, actionAriaLabel: options.actionAriaLabel ?? null };
 
     let resolve!: (result: ToastResult) => void;
     const result = new Promise<ToastResult>(r => (resolve = r));

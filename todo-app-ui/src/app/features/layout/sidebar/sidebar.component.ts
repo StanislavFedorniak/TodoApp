@@ -181,6 +181,7 @@ export class SidebarComponent {
   }
 
   logout(): void {
+    this.taskStore.flushPendingDeletes();
     this.auth.logout();
     void this.router.navigate(['/login']);
   }

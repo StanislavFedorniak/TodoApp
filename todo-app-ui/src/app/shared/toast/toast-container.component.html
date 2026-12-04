@@ -23,7 +23,11 @@
     <div class="d-flex align-items-center">
       <div class="toast-body flex-grow-1">{{ toast.message }}</div>
       @if (toast.actionLabel) {
-        <button type="button" class="btn btn-link btn-sm fw-semibold text-decoration-none" (click)="act(toast.id)">
+        <button
+          type="button"
+          class="btn btn-link btn-sm fw-semibold text-decoration-none"
+          [attr.aria-label]="toast.actionAriaLabel"
+          (click)="act(toast.id)">
           {{ toast.actionLabel }}
         </button>
       }

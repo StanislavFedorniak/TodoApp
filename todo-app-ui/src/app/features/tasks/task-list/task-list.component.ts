@@ -142,16 +142,23 @@ export class TaskListComponent {
       });
   }
 
-  deleteTask(taskId: string) : void {
-    if (!confirm('Delete this task?')) return;
+  // No confirmation: the deletion can be undone from the toast for a few seconds.
+  deleteTask(task: TodoTask): void {
+    const section = task.isCompleted ? this.completedTasks() : this.activeTasks();
+    const position = section.findIndex(t => t.id === task.id);
+    const neighbour = section[position + 1] ?? section[position - 1];
 
-    this.trackingTaskId.set(taskId);
+    void this.taskStore.deleteWithUndo(task).then(outcome => {
+      if (outcome === 'undone') {
+        this.focusTaskSwitch(task.id);
+      }
+    });
 
-    this.taskStore.delete(taskId)
-      .pipe(finalize(() => this.trackingTaskId.set(null)))
-      .subscribe({
-        error: (err: unknown) => notifyActionError(this.toast, err, 'Failed to delete task.')
-      });
+    // The deleted card's button is gone, so focus moves to the next task in the same section.
+    afterNextRender(() => {
+      const next = neighbour && this.host.nativeElement.querySelector<HTMLButtonElement>(`#delete-${neighbour.id}`);
+      (next ?? this.heading().nativeElement).focus();
+    }, { injector: this.injector });
   }
 
   // Toggling moves the task to the other section and re-creates its switch, so focus would drop to the body.

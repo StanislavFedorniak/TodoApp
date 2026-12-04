@@ -162,15 +162,13 @@
                 Edit
               </button>
               <button
+                type="button"
                 class="btn btn-outline-danger btn-sm"
+                [id]="'delete-' + task.id"
                 [disabled]="trackingTaskId() === task.id"
-                (click)="deleteTask(task.id)"
+                (click)="deleteTask(task)"
                 [attr.aria-label]="'Delete task ' + task.title">
-                @if (trackingTaskId() === task.id) {
-                  <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
-                } @else {
-                  Delete
-                }
+                Delete
               </button>
             </div>
           </div>
