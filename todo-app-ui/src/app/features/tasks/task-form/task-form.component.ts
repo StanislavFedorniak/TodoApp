@@ -1,8 +1,8 @@
-import {Component, inject, input, output, signal} from '@angular/core';
+import {Component, inject, input, signal} from '@angular/core';
 import {FormControl, FormGroup, ReactiveFormsModule} from '@angular/forms';
 import {finalize} from 'rxjs';
-import {TodoTaskService} from '../../../core/services/todo-task.service';
-import {TodoTask, TodoTaskCreateDto} from '../../../core/models/task.model';
+import {TaskStore} from '../../../core/stores/task.store';
+import {TodoTaskCreateDto} from '../../../core/models/task.model';
 import {Category} from '../../../core/models/category.model';
 import {TITLE_VALIDATORS} from '../task-title.validators';
 
@@ -12,10 +12,9 @@ import {TITLE_VALIDATORS} from '../task-title.validators';
   templateUrl: './task-form.component.html'
 })
 export class TaskFormComponent {
-  private readonly todoTaskService = inject(TodoTaskService);
+  private readonly taskStore = inject(TaskStore);
 
   readonly categories = input.required<Category[]>();
-  readonly created = output<TodoTask>();
 
   readonly isSubmitting = signal<boolean>(false);
   readonly error = signal<string | null>(null);
@@ -44,13 +43,10 @@ export class TaskFormComponent {
       categoryId: formValue.categoryId
     };
 
-    this.todoTaskService.create(newTask)
+    this.taskStore.create(newTask)
       .pipe(finalize(() => this.isSubmitting.set(false)))
       .subscribe({
-        next: (createdTask: TodoTask) => {
-          this.created.emit(createdTask);
-          this.taskForm.reset();
-        },
+        next: () => this.taskForm.reset(),
         error: (err: unknown) => {
           this.error.set('Failed to create task.');
           console.error('Error creating task:', err);

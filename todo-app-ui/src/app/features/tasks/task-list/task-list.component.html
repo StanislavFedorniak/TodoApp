@@ -3,16 +3,13 @@
     <h2>Tasks</h2>
   </div>
 
-  @if (error()) {
+  @if (loadError() || error()) {
     <div class="alert alert-danger" role="alert">
-      {{ error() }}
+      {{ loadError() || error() }}
     </div>
   }
 
-  <app-task-form
-   [categories]="categories()" 
-   (created)="onTaskCreated($event)" 
-  />
+  <app-task-form [categories]="categories()" />
 
   @if (loading()) {
     <div class="text-center py-5">

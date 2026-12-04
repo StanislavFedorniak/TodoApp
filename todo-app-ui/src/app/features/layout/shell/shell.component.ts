@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { CategoryStore } from '../../../core/stores/category.store';
+import { TaskStore } from '../../../core/stores/task.store';
 import { SidebarComponent } from '../sidebar/sidebar.component';
 
 // Matches Bootstrap's `lg` breakpoint, where `offcanvas-lg` stops being an overlay.
@@ -19,13 +20,14 @@ const LARGE_SCREEN_QUERY = '(min-width: 992px)';
 @Component({
   selector: 'app-shell',
   imports: [RouterOutlet, SidebarComponent],
-  providers: [CategoryStore],
+  providers: [CategoryStore, TaskStore],
   templateUrl: './shell.component.html',
   styleUrl: './shell.component.css',
   host: { '(document:keydown.escape)': 'closeSidebar()' }
 })
 export class ShellComponent implements OnInit {
   private readonly categoryStore = inject(CategoryStore);
+  private readonly taskStore = inject(TaskStore);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
 
@@ -37,6 +39,7 @@ export class ShellComponent implements OnInit {
 
   ngOnInit(): void {
     this.categoryStore.load();
+    this.taskStore.load();
 
     // Without this, widening the window while the overlay is open would leave <main> inert.
     const largeScreen = window.matchMedia(LARGE_SCREEN_QUERY);

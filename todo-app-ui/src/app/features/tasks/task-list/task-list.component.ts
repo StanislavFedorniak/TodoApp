@@ -1,8 +1,8 @@
 ﻿import {FormControl, FormGroup, ReactiveFormsModule} from '@angular/forms';
-import {Component, inject, OnInit, signal} from '@angular/core';
-import {TodoTaskService} from '../../../core/services/todo-task.service';
+import {Component, inject, signal} from '@angular/core';
 import {TodoTask, TodoTaskUpdateDto} from '../../../core/models/task.model';
 import {CategoryStore} from '../../../core/stores/category.store';
+import {TaskStore} from '../../../core/stores/task.store';
 import {finalize} from 'rxjs';
 import {TaskFormComponent} from '../task-form/task-form.component';
 import {TITLE_VALIDATORS} from '../task-title.validators';
@@ -12,14 +12,15 @@ import {TITLE_VALIDATORS} from '../task-title.validators';
   imports: [ReactiveFormsModule, TaskFormComponent],
   templateUrl: './task-list.component.html'
 })
-export class TaskListComponent implements OnInit{
-  private readonly todoTaskService = inject(TodoTaskService);
+export class TaskListComponent {
+  private readonly taskStore = inject(TaskStore);
   private readonly categoryStore = inject(CategoryStore);
 
-  readonly tasks = signal<TodoTask[]>([]);
+  readonly tasks = this.taskStore.tasks;
   readonly categories = this.categoryStore.categories;
 
-  readonly loading = signal<boolean>(false);
+  readonly loading = this.taskStore.loading;
+  readonly loadError = this.taskStore.loadError;
   readonly error = signal<string | null>(null);
   readonly trackingTaskId = signal<string | null>(null);
   readonly editingTaskId = signal<string | null>(null);
@@ -30,25 +31,6 @@ export class TaskListComponent implements OnInit{
     categoryId: new FormControl<string | null>(null)
   });
 
-  ngOnInit(): void {
-    this.loadTasks();
-  }
-
-  loadTasks(): void {
-    this.loading.set(true);
-    this.error.set(null);
-
-    this.todoTaskService.getAll()
-      .pipe(finalize(() => this.loading.set(false)))
-      .subscribe({
-        next: tasks => this.tasks.set(tasks),
-        error: (err: unknown) => {
-          this.error.set('Failed to load tasks.');
-          console.error('Error loading tasks', err);
-        }
-      });
-  }
-
   // The edit form starts valid, so the error is shown as soon as the user empties the title, not only on blur.
   showEditTitleError(): boolean {
     const title = this.editForm.controls.title;
@@ -58,10 +40,6 @@ export class TaskListComponent implements OnInit{
   categoryName(categoryId: string | null): string | null {
      if (!categoryId) return null;
      return this.categoryStore.names().get(categoryId) ?? null;
-  }
-
-  onTaskCreated(task: TodoTask): void {
-    this.tasks.update(tasks => [...tasks, task]);
   }
 
   toggleStatus(task: TodoTask): void {
@@ -75,14 +53,9 @@ export class TaskListComponent implements OnInit{
       isCompleted: !task.isCompleted,
     };
 
-    this.todoTaskService.update(task.id, updateDto)
+    this.taskStore.update(task.id, updateDto)
       .pipe(finalize(() => this.trackingTaskId.set(null)))
       .subscribe({
-        next: () => {
-          this.tasks.update(tasks =>
-            tasks.map(t => (t.id === task.id ? { ...t, isCompleted: updateDto.isCompleted } : t))
-          );
-        },
         error: (err: unknown) => {
           this.error.set('Failed to update task status');
           console.error('Error updating task status', err);
@@ -118,15 +91,10 @@ export class TaskListComponent implements OnInit{
       categoryId: formValue.categoryId
     };
 
-    this.todoTaskService.update(task.id, updateDto)
+    this.taskStore.update(task.id, updateDto)
       .pipe(finalize(() => this.trackingTaskId.set(null)))
       .subscribe({
-        next: () => {
-          this.tasks.update(tasks =>
-            tasks.map(t => (t.id === task.id ? {...t, ...updateDto} : t))
-          );
-          this.cancelEdit();
-        },
+        next: () => this.cancelEdit(),
         error: (err: unknown) => {
           this.error.set('Failed to update task');
           console.error('Error updating task', err);
@@ -140,12 +108,9 @@ export class TaskListComponent implements OnInit{
     this.trackingTaskId.set(taskId);
     this.error.set(null);
 
-    this.todoTaskService.delete(taskId)
+    this.taskStore.delete(taskId)
       .pipe(finalize(() => this.trackingTaskId.set(null)))
       .subscribe({
-        next: () => {
-          this.tasks.update(tasks => tasks.filter(t => t.id !== taskId));
-        },
         error: (err: unknown)=> {
           this.error.set('Failed to delete task.');
           console.error('Error deleting task', err);
@@ -153,4 +118,3 @@ export class TaskListComponent implements OnInit{
       });
   }
 }
-
