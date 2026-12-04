@@ -1,5 +1,6 @@
 ﻿import {FormControl, FormGroup, ReactiveFormsModule} from '@angular/forms';
-import {Component, inject, signal} from '@angular/core';
+import {Component, computed, inject, input, signal} from '@angular/core';
+import {RouterLink} from '@angular/router';
 import {TodoTask, TodoTaskUpdateDto} from '../../../core/models/task.model';
 import {CategoryStore} from '../../../core/stores/category.store';
 import {TaskStore} from '../../../core/stores/task.store';
@@ -9,15 +10,38 @@ import {TITLE_VALIDATORS} from '../task-title.validators';
 
 @Component ({
   selector: 'app-task-list',
-  imports: [ReactiveFormsModule, TaskFormComponent],
+  imports: [ReactiveFormsModule, RouterLink, TaskFormComponent],
   templateUrl: './task-list.component.html'
 })
 export class TaskListComponent {
   private readonly taskStore = inject(TaskStore);
   private readonly categoryStore = inject(CategoryStore);
 
+  // Bound from the :categoryId route parameter; undefined on /tasks.
+  readonly categoryId = input<string>();
+
   readonly tasks = this.taskStore.tasks;
   readonly categories = this.categoryStore.categories;
+
+  readonly currentCategory = computed(() => {
+    const id = this.categoryId();
+    return id ? this.categories().find(c => c.id === id) ?? null : null;
+  });
+
+  readonly categoryNotFound = computed(() =>
+    !!this.categoryId() && this.categoryStore.loaded() && !this.currentCategory()
+  );
+
+  readonly title = computed(() => {
+    if (!this.categoryId()) return 'All tasks';
+    if (this.categoryNotFound()) return 'List not found';
+    return this.currentCategory()?.name ?? '';
+  });
+
+  readonly visibleTasks = computed(() => {
+    const id = this.categoryId();
+    return id ? this.tasks().filter(t => t.categoryId === id) : this.tasks();
+  });
 
   readonly loading = this.taskStore.loading;
   readonly loadError = this.taskStore.loadError;
