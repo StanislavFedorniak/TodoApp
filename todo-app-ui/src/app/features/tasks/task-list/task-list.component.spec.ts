@@ -1,0 +1,160 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { Category } from '../../../core/models/category.model';
+import { TodoTask } from '../../../core/models/task.model';
+import { CategoryStore } from '../../../core/stores/category.store';
+import { TaskStore } from '../../../core/stores/task.store';
+import { API_URL } from '../../../core/tokens/api-url.token';
+import { TaskListComponent } from './task-list.component';
+
+const API = 'http://localhost/api';
+
+describe('TaskListComponent', () => {
+  let httpTesting: HttpTestingController;
+
+  const work: Category = { id: 'c1', name: 'Work' };
+  const home: Category = { id: 'c2', name: 'Home' };
+  const report: TodoTask = { id: 't1', title: 'Report', description: null, isCompleted: false, categoryId: 'c1' };
+  const milk: TodoTask = { id: 't2', title: 'Buy milk', description: null, isCompleted: false, categoryId: null };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        CategoryStore,
+        TaskStore,
+        provideRouter([
+          { path: 'tasks', component: TaskListComponent },
+          { path: 'tasks/category/:categoryId', component: TaskListComponent }
+        ], withComponentInputBinding()),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: API_URL, useValue: API }
+      ]
+    });
+
+    httpTesting = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => httpTesting.verify());
+
+  function loadStores(categories: Category[], tasks: TodoTask[]) {
+    TestBed.inject(CategoryStore).load();
+    httpTesting.expectOne(`${API}/Category`).flush(categories);
+    TestBed.inject(TaskStore).load();
+    httpTesting.expectOne(`${API}/TodoTask`).flush(tasks);
+  }
+
+  async function open(url: string) {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(url, TaskListComponent);
+    return { harness, element: harness.routeNativeElement as HTMLElement };
+  }
+
+  const titles = (element: HTMLElement) =>
+    Array.from(element.querySelectorAll('.card-title')).map(h => h.textContent?.trim());
+
+  it('should show every task under the All tasks title', async () => {
+    loadStores([work, home], [report, milk]);
+    const { element } = await open('/tasks');
+
+    expect(element.querySelector('h2')?.textContent?.trim()).toBe('All tasks');
+    expect(titles(element)).toEqual(['Report', 'Buy milk']);
+  });
+
+  it('should show only the tasks of the category in the route', async () => {
+    loadStores([work, home], [report, milk]);
+    const { element } = await open('/tasks/category/c1');
+
+    expect(element.querySelector('h2')?.textContent?.trim()).toBe('Work');
+    expect(titles(element)).toEqual(['Report']);
+  });
+
+  it('should follow the route when switching between categories', async () => {
+    loadStores([work, home], [report, milk]);
+    const { harness, element } = await open('/tasks/category/c1');
+
+    await harness.navigateByUrl('/tasks/category/c2');
+
+    expect(element.querySelector('h2')?.textContent?.trim()).toBe('Home');
+    expect(element.textContent).toContain('No tasks in this list yet.');
+  });
+
+  it('should tell an empty account apart from an empty category', async () => {
+    loadStores([work], []);
+    const { element } = await open('/tasks');
+
+    expect(element.textContent).toContain('No tasks yet. Create one above!');
+  });
+
+  it('should show a not found state for an unknown category', async () => {
+    loadStores([work], [report]);
+    const { element } = await open('/tasks/category/missing');
+
+    expect(element.querySelector('h2')?.textContent?.trim()).toBe('List not found');
+    expect(element.querySelector('a[href="/tasks"]')).not.toBeNull();
+    expect(element.querySelector('app-task-form')).toBeNull();
+  });
+
+  it('should not report a category as missing before categories have loaded', async () => {
+    const { element } = await open('/tasks/category/c1');
+
+    expect(element.textContent).not.toContain('List not found');
+  });
+
+  it('should create a task in the current category by default', async () => {
+    loadStores([work, home], []);
+    const { harness, element } = await open('/tasks/category/c1');
+
+    const select = element.querySelector<HTMLSelectElement>('#taskCategory')!;
+    expect(select.selectedOptions[0].textContent?.trim()).toBe('Work');
+
+    const title = element.querySelector<HTMLInputElement>('#taskTitle')!;
+    title.value = 'Report';
+    title.dispatchEvent(new Event('input'));
+    harness.detectChanges();
+    element.querySelector<HTMLButtonElement>('app-task-form button[type="submit"]')!.click();
+
+    const request = httpTesting.expectOne({ method: 'POST', url: `${API}/TodoTask` });
+    expect(request.request.body.categoryId).toBe('c1');
+    request.flush(report);
+    await harness.fixture.whenStable();
+
+    expect(titles(element)).toEqual(['Report']);
+    expect(select.selectedOptions[0].textContent?.trim()).toBe('Work');
+  });
+
+  it('should move a completed task into the collapsible Completed section', async () => {
+    loadStores([work], [report, milk]);
+    const { harness, element } = await open('/tasks');
+    const completedSection = () => element.querySelector<HTMLElement>('#completedTasks');
+
+    expect(completedSection()).toBeNull();
+
+    element.querySelector<HTMLInputElement>('#check-t2')!.click();
+    httpTesting.expectOne({ method: 'PUT', url: `${API}/TodoTask/t2` }).flush(null);
+    await harness.fixture.whenStable();
+
+    const toggle = element.querySelector<HTMLButtonElement>('button[aria-controls="completedTasks"]')!;
+    expect(toggle.textContent).toContain('Completed');
+    expect(toggle.textContent).toContain('1');
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(completedSection()!.textContent).toContain('Buy milk');
+    expect(document.activeElement?.id).toBe('check-t2');
+
+    toggle.click();
+    await harness.fixture.whenStable();
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(completedSection()!.hidden).toBe(true);
+  });
+
+  it('should say when every task in the list is completed', async () => {
+    loadStores([work], [{ ...report, isCompleted: true }]);
+    const { element } = await open('/tasks/category/c1');
+
+    expect(element.textContent).toContain('All tasks here are completed.');
+  });
+});

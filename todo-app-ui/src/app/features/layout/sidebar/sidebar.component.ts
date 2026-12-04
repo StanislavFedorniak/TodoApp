@@ -5,6 +5,7 @@ import { finalize, firstValueFrom } from 'rxjs';
 import { Category } from '../../../core/models/category.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { CategoryStore } from '../../../core/stores/category.store';
+import { TaskStore } from '../../../core/stores/task.store';
 import { getHttpErrorMessage } from '../../../core/utils/http-error-message';
 
 interface CategoryName {
@@ -27,6 +28,7 @@ const categoryNameSchema = schema<CategoryName>(path => {
 })
 export class SidebarComponent {
   private readonly categoryStore = inject(CategoryStore);
+  private readonly taskStore = inject(TaskStore);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
@@ -37,6 +39,17 @@ export class SidebarComponent {
   readonly categories = this.categoryStore.categories;
   readonly loading = this.categoryStore.loading;
   readonly loadError = this.categoryStore.loadError;
+  readonly activeCount = this.taskStore.activeCount;
+
+  categoryActiveCount(categoryId: string): number {
+    return this.taskStore.activeCountByCategory().get(categoryId) ?? 0;
+  }
+
+  // The badge's flex layout splits visually hidden text into a separate block, which adds a stray
+  // space to the accessible name, so the count goes into aria-label instead.
+  listLabel(name: string, count: number): string | null {
+    return count > 0 ? `${name}, ${count} active` : null;
+  }
 
   readonly error = signal<string | null>(null);
   readonly deletingId = signal<string | null>(null);
@@ -147,6 +160,7 @@ export class SidebarComponent {
       .pipe(finalize(() => this.deletingId.set(null)))
       .subscribe({
         next: () => {
+          this.taskStore.detachCategory(id);
           if (wasActive) {
             void this.router.navigate(['/tasks']);
           }

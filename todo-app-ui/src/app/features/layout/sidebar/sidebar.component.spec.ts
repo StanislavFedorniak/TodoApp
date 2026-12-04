@@ -4,11 +4,14 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { Category } from '../../../core/models/category.model';
+import { TodoTask } from '../../../core/models/task.model';
 import { CategoryStore } from '../../../core/stores/category.store';
+import { TaskStore } from '../../../core/stores/task.store';
 import { API_URL } from '../../../core/tokens/api-url.token';
 import { SidebarComponent } from './sidebar.component';
 
 const ENDPOINT = 'http://localhost/api/Category';
+const TASKS_ENDPOINT = 'http://localhost/api/TodoTask';
 
 @Component({ template: '' })
 class EmptyPage {}
@@ -16,12 +19,14 @@ class EmptyPage {}
 describe('SidebarComponent', () => {
   let httpTesting: HttpTestingController;
   const work: Category = { id: 'c1', name: 'Work' };
+  const report: TodoTask = { id: 't1', title: 'Report', description: null, isCompleted: false, categoryId: 'c1' };
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [SidebarComponent],
       providers: [
         CategoryStore,
+        TaskStore,
         provideRouter([
           { path: 'tasks', component: EmptyPage },
           { path: 'tasks/category/:categoryId', component: EmptyPage }
@@ -36,6 +41,8 @@ describe('SidebarComponent', () => {
     httpTesting = TestBed.inject(HttpTestingController);
     TestBed.inject(CategoryStore).load();
     httpTesting.expectOne(ENDPOINT).flush([work]);
+    TestBed.inject(TaskStore).load();
+    httpTesting.expectOne(TASKS_ENDPOINT).flush([report]);
   });
 
   afterEach(() => httpTesting.verify());
@@ -46,10 +53,15 @@ describe('SidebarComponent', () => {
     return { fixture, element: fixture.nativeElement as HTMLElement };
   }
 
+  // The first span holds the list's name; the rest of the link is its active-task count.
+  const listName = (link: Element | null | undefined) => link?.querySelector('span')?.textContent?.trim();
+  const findList = (element: HTMLElement, name: string) =>
+    Array.from(element.querySelectorAll('nav a')).find(a => listName(a) === name);
+
   it('should list categories as links to their task routes', async () => {
     const { element } = await render();
 
-    const link = Array.from(element.querySelectorAll('a')).find(a => a.textContent?.trim() === 'Work');
+    const link = findList(element, 'Work');
     expect(link?.getAttribute('href')).toBe('/tasks/category/c1');
     expect(element.querySelector('button[aria-label="Delete category Work"]')).not.toBeNull();
   });
@@ -61,7 +73,7 @@ describe('SidebarComponent', () => {
     await fixture.whenStable();
 
     const current = element.querySelector('a[aria-current="page"]');
-    expect(current?.textContent?.trim()).toBe('Work');
+    expect(listName(current)).toBe('Work');
   });
 
   it('should add a created category to the list', async () => {
@@ -78,7 +90,7 @@ describe('SidebarComponent', () => {
       .flush({ id: 'c2', name: 'Home' });
     await fixture.whenStable();
 
-    const names = Array.from(element.querySelectorAll('nav a')).map(a => a.textContent?.trim());
+    const names = Array.from(element.querySelectorAll('nav a')).map(listName);
     expect(names).toEqual(['All tasks', 'Work', 'Home']);
     expect(input.value).toBe('');
   });
@@ -122,7 +134,33 @@ describe('SidebarComponent', () => {
     await fixture.whenStable();
 
     expect(element.querySelector('#renameCategory-c1')).toBeNull();
-    const link = Array.from(element.querySelectorAll('nav a')).find(a => a.textContent?.trim() === 'Work');
-    expect(link).toBeDefined();
+    expect(findList(element, 'Work')).toBeDefined();
+  });
+
+  it('should clear a deleted category from its tasks', async () => {
+    const { fixture, element } = await render();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+
+    element.querySelector<HTMLButtonElement>('button[aria-label="Delete category Work"]')!.click();
+    httpTesting.expectOne({ method: 'DELETE', url: `${ENDPOINT}/c1` }).flush(null);
+    await fixture.whenStable();
+
+    expect(TestBed.inject(TaskStore).tasks()).toEqual([{ ...report, categoryId: null }]);
+  });
+
+  it('should show active task counts and update them when a task is completed', async () => {
+    const { fixture, element } = await render();
+
+    expect(findList(element, 'All tasks')?.getAttribute('aria-label')).toBe('All tasks, 1 active');
+    expect(findList(element, 'Work')?.getAttribute('aria-label')).toBe('Work, 1 active');
+    expect(findList(element, 'Work')?.querySelector('.badge')?.textContent?.trim()).toBe('1');
+
+    TestBed.inject(TaskStore).update('t1', { ...report, isCompleted: true }).subscribe();
+    httpTesting.expectOne({ method: 'PUT', url: `${TASKS_ENDPOINT}/t1` }).flush(null);
+    await fixture.whenStable();
+
+    expect(findList(element, 'All tasks')?.hasAttribute('aria-label')).toBe(false);
+    expect(findList(element, 'Work')?.hasAttribute('aria-label')).toBe(false);
+    expect(findList(element, 'Work')?.querySelector('.badge')).toBeNull();
   });
 });

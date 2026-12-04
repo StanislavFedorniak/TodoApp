@@ -39,6 +39,7 @@ describe('ShellComponent', () => {
     const fixture = TestBed.createComponent(ShellComponent);
     fixture.detectChanges();
     httpTesting.expectOne('http://localhost/api/Category').flush([]);
+    httpTesting.expectOne('http://localhost/api/TodoTask').flush([]);
     await fixture.whenStable();
     return { fixture, element: fixture.nativeElement as HTMLElement };
   }

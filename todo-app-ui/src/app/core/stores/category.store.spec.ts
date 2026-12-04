@@ -37,6 +37,7 @@ describe('CategoryStore', () => {
     expect(store.categories()).toEqual([work, home]);
     expect(store.names().get('2')).toBe('Home');
     expect(store.loading()).toBe(false);
+    expect(store.loaded()).toBe(true);
   });
 
   it('should append a created category', () => {

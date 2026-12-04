@@ -17,8 +17,12 @@ export class CategoryStore {
   private readonly loadingState = signal<boolean>(false);
   private readonly loadErrorState = signal<string | null>(null);
 
+  private readonly loadedState = signal<boolean>(false);
+
   readonly loading = this.loadingState.asReadonly();
   readonly loadError = this.loadErrorState.asReadonly();
+  // Until the first successful load an unknown id cannot be told apart from one that is still loading.
+  readonly loaded = this.loadedState.asReadonly();
 
   load(): void {
     this.loadingState.set(true);
@@ -27,7 +31,10 @@ export class CategoryStore {
     this.categoryService.getAll()
       .pipe(finalize(() => this.loadingState.set(false)))
       .subscribe({
-        next: categories => this.state.set(categories),
+        next: categories => {
+          this.state.set(categories);
+          this.loadedState.set(true);
+        },
         error: (err: unknown) => {
           this.loadErrorState.set('Failed to load categories.');
           console.error('Error loading categories', err);
