@@ -15,7 +15,7 @@
       <a routerLink="/tasks" class="btn btn-primary">Go to all tasks</a>
     </div>
   } @else {
-    <app-task-form [categories]="categories()" />
+    <app-task-form [categories]="categories()" [defaultCategoryId]="categoryId() ?? null" />
 
     @if (loading()) {
       <div class="text-center py-5">

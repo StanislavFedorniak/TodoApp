@@ -103,4 +103,26 @@ describe('TaskListComponent', () => {
 
     expect(element.textContent).not.toContain('List not found');
   });
+
+  it('should create a task in the current category by default', async () => {
+    loadStores([work, home], []);
+    const { harness, element } = await open('/tasks/category/c1');
+
+    const select = element.querySelector<HTMLSelectElement>('#taskCategory')!;
+    expect(select.selectedOptions[0].textContent?.trim()).toBe('Work');
+
+    const title = element.querySelector<HTMLInputElement>('#taskTitle')!;
+    title.value = 'Report';
+    title.dispatchEvent(new Event('input'));
+    harness.detectChanges();
+    element.querySelector<HTMLButtonElement>('app-task-form button[type="submit"]')!.click();
+
+    const request = httpTesting.expectOne({ method: 'POST', url: `${API}/TodoTask` });
+    expect(request.request.body.categoryId).toBe('c1');
+    request.flush(report);
+    await harness.fixture.whenStable();
+
+    expect(titles(element)).toEqual(['Report']);
+    expect(select.selectedOptions[0].textContent?.trim()).toBe('Work');
+  });
 });

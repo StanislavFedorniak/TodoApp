@@ -1,4 +1,4 @@
-import {Component, inject, input, signal} from '@angular/core';
+import {Component, effect, inject, input, signal} from '@angular/core';
 import {FormControl, FormGroup, ReactiveFormsModule} from '@angular/forms';
 import {finalize} from 'rxjs';
 import {TaskStore} from '../../../core/stores/task.store';
@@ -15,6 +15,8 @@ export class TaskFormComponent {
   private readonly taskStore = inject(TaskStore);
 
   readonly categories = input.required<Category[]>();
+  // The list the user is looking at; a new task lands there unless they pick another category.
+  readonly defaultCategoryId = input<string | null>(null);
 
   readonly isSubmitting = signal<boolean>(false);
   readonly error = signal<string | null>(null);
@@ -24,6 +26,10 @@ export class TaskFormComponent {
     description: new FormControl<string | null>(null),
     categoryId: new FormControl<string | null>(null)
   });
+
+  constructor() {
+    effect(() => this.taskForm.controls.categoryId.setValue(this.defaultCategoryId()));
+  }
 
   showTitleError(): boolean {
     const tasks = this.taskForm.controls.title;
@@ -46,7 +52,7 @@ export class TaskFormComponent {
     this.taskStore.create(newTask)
       .pipe(finalize(() => this.isSubmitting.set(false)))
       .subscribe({
-        next: () => this.taskForm.reset(),
+        next: () => this.taskForm.reset({ title: '', description: null, categoryId: this.defaultCategoryId() }),
         error: (err: unknown) => {
           this.error.set('Failed to create task.');
           console.error('Error creating task:', err);
