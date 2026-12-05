@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm test -- --watch=false)",
+      "Bash(npm run build)",
+      "Bash(gh label list *)",
+      "Bash(gh repo list *)",
+      "Bash(docker version *)"
+    ]
+  }
+}

@@ -1,0 +1,62 @@
+<div class="d-flex align-items-center justify-content-between border-bottom px-3 py-2">
+  <h2 id="taskDetailsHeading" class="h6 mb-0">Task details</h2>
+  <button type="button" class="btn-close" aria-label="Close task details" (click)="close()"></button>
+</div>
+
+<form [formRoot]="detailsForm" class="d-flex flex-column gap-3 p-3 flex-grow-1">
+  <div>
+    <label for="taskDetailsTitle" class="form-label">Title</label>
+    <input
+      #titleInput
+      id="taskDetailsTitle"
+      type="text"
+      class="form-control"
+      autocomplete="off"
+      [formField]="detailsForm.title"
+      [class.is-invalid]="showTitleError()"
+      [attr.aria-invalid]="showTitleError()"
+      [attr.aria-describedby]="showTitleError() ? 'taskDetailsTitleError' : null"
+      (blur)="saveTitle()">
+    @if (showTitleError()) {
+      <div id="taskDetailsTitleError" class="invalid-feedback d-block">{{ detailsForm.title().errors()[0].message }}</div>
+    }
+  </div>
+
+  <div>
+    <label for="taskDetailsCategory" class="form-label">Category</label>
+    <select #categorySelect id="taskDetailsCategory" class="form-select" (change)="changeCategory(categorySelect.value)">
+      <option value="" [selected]="detailsForm.categoryId().value() === null">No category</option>
+      @for (category of categories(); track category.id) {
+        <option [value]="category.id" [selected]="detailsForm.categoryId().value() === category.id">{{ category.name }}</option>
+      }
+    </select>
+  </div>
+
+  <div>
+    <label for="taskDetailsDescription" class="form-label">Description</label>
+    <textarea
+      id="taskDetailsDescription"
+      class="form-control"
+      rows="5"
+      placeholder="Add a note"
+      [formField]="detailsForm.description"
+      [class.is-invalid]="showDescriptionError()"
+      [attr.aria-invalid]="showDescriptionError()"
+      [attr.aria-describedby]="showDescriptionError() ? 'taskDetailsDescriptionError' : null"
+      (blur)="saveDescription()"></textarea>
+    @if (showDescriptionError()) {
+      <div id="taskDetailsDescriptionError" class="invalid-feedback d-block">{{ detailsForm.description().errors()[0].message }}</div>
+    }
+  </div>
+</form>
+
+<div class="d-flex align-items-center justify-content-between border-top px-3 py-2">
+  <span class="small text-body-secondary" aria-live="polite">
+    @if (saving()) {
+      Saving...
+    }
+  </span>
+  <button type="button" class="btn btn-outline-danger btn-sm" (click)="deleteRequested.emit(task())">
+    Delete task
+  </button>
+</div>

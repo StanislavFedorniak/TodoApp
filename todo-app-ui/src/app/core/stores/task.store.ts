@@ -49,9 +49,12 @@ export class TaskStore {
 
   private readonly loadingState = signal<boolean>(false);
   private readonly loadErrorState = signal<string | null>(null);
+  private readonly loadedState = signal<boolean>(false);
 
   readonly loading = this.loadingState.asReadonly();
   readonly loadError = this.loadErrorState.asReadonly();
+  // Until the first successful load an unknown id cannot be told apart from one that is still loading.
+  readonly loaded = this.loadedState.asReadonly();
 
   load(): void {
     this.loadingState.set(true);
@@ -60,7 +63,10 @@ export class TaskStore {
     this.todoTaskService.getAll()
       .pipe(finalize(() => this.loadingState.set(false)))
       .subscribe({
-        next: tasks => this.state.set(tasks),
+        next: tasks => {
+          this.state.set(tasks);
+          this.loadedState.set(true);
+        },
         error: () => this.loadErrorState.set('Failed to load tasks.')
       });
   }

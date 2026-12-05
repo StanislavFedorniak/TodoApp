@@ -1,0 +1,4 @@
+/* Lets long task titles wrap inside the flex row instead of pushing the details panel off screen. */
+.min-w-0 {
+  min-width: 0;
+}
