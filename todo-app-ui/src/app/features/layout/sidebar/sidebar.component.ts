@@ -49,12 +49,6 @@ export class SidebarComponent {
     return this.taskStore.activeCountByCategory().get(categoryId) ?? 0;
   }
 
-  // The badge's flex layout splits visually hidden text into a separate block, which adds a stray
-  // space to the accessible name, so the count goes into aria-label instead.
-  listLabel(name: string, count: number): string | null {
-    return count > 0 ? `${name}, ${count} active` : null;
-  }
-
   readonly deletingId = signal<string | null>(null);
 
   private readonly allTasksLink = viewChild.required<ElementRef<HTMLAnchorElement>>('allTasksLink');
