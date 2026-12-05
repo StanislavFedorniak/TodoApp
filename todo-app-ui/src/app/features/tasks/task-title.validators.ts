@@ -1,7 +1,4 @@
-import { Validators } from '@angular/forms';
 import { maxLength, requiredError, schema, validate } from '@angular/forms/signals';
-
-export const TITLE_VALIDATORS = [Validators.required, Validators.pattern(/\S/)];
 
 // Applied with apply() to the title field of both the quick add and the details form.
 export const taskTitleSchema = schema<string>(title => {

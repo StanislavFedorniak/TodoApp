@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Category } from '../../../core/models/category.model';
 import { TodoTask } from '../../../core/models/task.model';
@@ -15,6 +15,7 @@ const API = 'http://localhost/api';
 
 describe('TaskListComponent', () => {
   let httpTesting: HttpTestingController;
+  let largeScreen: boolean;
 
   const work: Category = { id: 'c1', name: 'Work' };
   const home: Category = { id: 'c2', name: 'Home' };
@@ -22,6 +23,14 @@ describe('TaskListComponent', () => {
   const milk: TodoTask = { id: 't2', title: 'Buy milk', description: null, isCompleted: false, categoryId: null };
 
   beforeEach(() => {
+    // jsdom does not implement matchMedia; the tests run as on a wide screen unless a test says otherwise.
+    largeScreen = true;
+    vi.stubGlobal('matchMedia', vi.fn(() => ({
+      matches: largeScreen,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn()
+    })));
+
     TestBed.configureTestingModule({
       providers: [
         CategoryStore,
@@ -39,7 +48,10 @@ describe('TaskListComponent', () => {
     httpTesting = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => httpTesting.verify());
+  afterEach(() => {
+    httpTesting.verify();
+    vi.unstubAllGlobals();
+  });
 
   function loadStores(categories: Category[], tasks: TodoTask[]) {
     TestBed.inject(CategoryStore).load();
@@ -56,6 +68,11 @@ describe('TaskListComponent', () => {
 
   const titles = (element: HTMLElement) =>
     Array.from(element.querySelectorAll('.card-title')).map(h => h.textContent?.trim());
+
+  const panel = (element: HTMLElement) => element.querySelector<HTMLElement>('app-task-details');
+
+  const deleteButton = (element: HTMLElement) =>
+    Array.from(panel(element)!.querySelectorAll('button')).find(b => b.textContent?.trim() === 'Delete task')!;
 
   it('should show every task under the All tasks title', async () => {
     loadStores([work, home], [report, milk]);
@@ -199,17 +216,91 @@ describe('TaskListComponent', () => {
     expect(element.querySelector('[role="alert"]')).toBeNull();
   });
 
-  it('should delete without confirmation, focus the next task and bring the task back on undo', async () => {
+  it('should open the details panel from the task link and keep the open task in the URL', async () => {
     loadStores([work], [report, milk]);
-    const { harness, element } = await open('/tasks');
+    const { harness, element } = await open('/tasks/category/c1');
+    document.body.appendChild(element);
+
+    expect(panel(element)).toBeNull();
+
+    element.querySelector<HTMLAnchorElement>('#open-t1')!.click();
+    await harness.fixture.whenStable();
+
+    expect(TestBed.inject(Router).url).toBe('/tasks/category/c1?taskId=t1');
+    expect(panel(element)!.getAttribute('role')).toBe('complementary');
+    expect(element.querySelector('#open-t1')!.getAttribute('aria-current')).toBe('true');
+    expect(document.activeElement?.id).toBe('taskDetailsTitle');
+    expect((document.activeElement as HTMLInputElement).value).toBe('Report');
+    element.remove();
+  });
+
+  it('should close the panel on Escape and return focus to the task link', async () => {
+    loadStores([work], [report, milk]);
+    const { harness, element } = await open('/tasks?taskId=t1');
+    document.body.appendChild(element);
+
+    panel(element)!.querySelector('input')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await harness.fixture.whenStable();
+
+    expect(panel(element)).toBeNull();
+    expect(TestBed.inject(Router).url).toBe('/tasks');
+    expect(document.activeElement?.id).toBe('open-t1');
+    element.remove();
+  });
+
+  it('should close the panel with the Close button', async () => {
+    loadStores([work], [report]);
+    const { harness, element } = await open('/tasks?taskId=t1');
+    document.body.appendChild(element);
+
+    panel(element)!.querySelector<HTMLButtonElement>('button[aria-label="Close task details"]')!.click();
+    await harness.fixture.whenStable();
+
+    expect(panel(element)).toBeNull();
+    expect(document.activeElement?.id).toBe('open-t1');
+    element.remove();
+  });
+
+  it('should show the panel as a modal overlay on a narrow screen and make the list inert', async () => {
+    largeScreen = false;
+    loadStores([work], [report]);
+    const { harness, element } = await open('/tasks?taskId=t1');
+
+    expect(panel(element)!.getAttribute('role')).toBe('dialog');
+    expect(panel(element)!.getAttribute('aria-modal')).toBe('true');
+    expect(panel(element)!.classList).toContain('show');
+    expect(element.querySelector('.container')!.hasAttribute('inert')).toBe(true);
+
+    element.querySelector<HTMLElement>('.offcanvas-backdrop')!.click();
+    await harness.fixture.whenStable();
+
+    expect(panel(element)).toBeNull();
+    expect(element.querySelector('.container')!.hasAttribute('inert')).toBe(false);
+  });
+
+  it('should drop an unknown task id from the URL', async () => {
+    loadStores([work], [report]);
+    const { harness, element } = await open('/tasks?taskId=missing');
+    await harness.fixture.whenStable();
+
+    expect(panel(element)).toBeNull();
+    expect(TestBed.inject(Router).url).toBe('/tasks');
+  });
+
+  it('should delete from the panel without confirmation, focus the next task and bring the task back on undo', async () => {
+    loadStores([work], [report, milk]);
+    const { harness, element } = await open('/tasks?taskId=t1');
     document.body.appendChild(element);
     const toasts = TestBed.inject(ToastService);
 
-    element.querySelector<HTMLButtonElement>('#delete-t1')!.click();
+    deleteButton(element).click();
     await harness.fixture.whenStable();
 
+    expect(panel(element)).toBeNull();
+    expect(TestBed.inject(Router).url).toBe('/tasks');
     expect(titles(element)).toEqual(['Buy milk']);
-    expect(document.activeElement?.id).toBe('delete-t2');
+    expect(document.activeElement?.id).toBe('open-t2');
     httpTesting.expectNone({ method: 'DELETE' });
 
     toasts.act(toasts.toasts()[0].id);
@@ -224,10 +315,10 @@ describe('TaskListComponent', () => {
 
   it('should focus the heading after deleting the last task', async () => {
     loadStores([work], [report]);
-    const { harness, element } = await open('/tasks');
+    const { harness, element } = await open('/tasks?taskId=t1');
     document.body.appendChild(element);
 
-    element.querySelector<HTMLButtonElement>('#delete-t1')!.click();
+    deleteButton(element).click();
     await harness.fixture.whenStable();
 
     expect(document.activeElement).toBe(element.querySelector('h2'));

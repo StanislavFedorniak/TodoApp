@@ -1,25 +1,27 @@
-﻿import {FormControl, FormGroup, ReactiveFormsModule} from '@angular/forms';
-import {NgTemplateOutlet} from '@angular/common';
-import {afterNextRender, Component, computed, ElementRef, inject, Injector, input, signal, viewChild} from '@angular/core';
-import {RouterLink} from '@angular/router';
+﻿import {NgTemplateOutlet} from '@angular/common';
+import {afterNextRender, Component, computed, effect, ElementRef, inject, Injector, input, signal, viewChild} from '@angular/core';
+import {Router, RouterLink} from '@angular/router';
 import {TodoTask, TodoTaskUpdateDto} from '../../../core/models/task.model';
 import {CategoryStore} from '../../../core/stores/category.store';
 import {TaskStore} from '../../../core/stores/task.store';
+import {LARGE_SCREEN_QUERY, mediaQuerySignal} from '../../../core/utils/media-query';
 import {notifyActionError} from '../../../core/utils/notify-action-error';
 import {ToastService} from '../../../shared/toast/toast.service';
 import {finalize} from 'rxjs';
+import {TaskDetailsComponent} from '../task-details/task-details.component';
 import {TaskFormComponent} from '../task-form/task-form.component';
-import {TITLE_VALIDATORS} from '../task-title.validators';
 
 @Component ({
   selector: 'app-task-list',
-  imports: [NgTemplateOutlet, ReactiveFormsModule, RouterLink, TaskFormComponent],
-  templateUrl: './task-list.component.html'
+  imports: [NgTemplateOutlet, RouterLink, TaskDetailsComponent, TaskFormComponent],
+  templateUrl: './task-list.component.html',
+  styleUrl: './task-list.component.css'
 })
 export class TaskListComponent {
   private readonly taskStore = inject(TaskStore);
   private readonly categoryStore = inject(CategoryStore);
   private readonly toast = inject(ToastService);
+  private readonly router = inject(Router);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
@@ -27,6 +29,8 @@ export class TaskListComponent {
 
   // Bound from the :categoryId route parameter; undefined on /tasks.
   readonly categoryId = input<string>();
+  // Bound from the ?taskId query parameter, so the open task survives a reload and the Back button.
+  readonly taskId = input<string>();
 
   readonly tasks = this.taskStore.tasks;
   readonly categories = this.categoryStore.categories;
@@ -64,18 +68,24 @@ export class TaskListComponent {
   readonly loading = this.taskStore.loading;
   readonly loadError = this.taskStore.loadError;
   readonly trackingTaskId = signal<string | null>(null);
-  readonly editingTaskId = signal<string | null>(null);
 
-  readonly editForm = new FormGroup({
-    title: new FormControl('', { nonNullable: true, validators: TITLE_VALIDATORS}),
-    description: new FormControl<string | null>(null),
-    categoryId: new FormControl<string | null>(null)
+  readonly selectedTask = computed(() => {
+    const id = this.taskId();
+    return id ? this.tasks().find(t => t.id === id) ?? null : null;
   });
 
-  // The edit form starts valid, so the error is shown as soon as the user empties the title, not only on blur.
-  showEditTitleError(): boolean {
-    const title = this.editForm.controls.title;
-    return title.invalid && (title.dirty || title.touched);
+  private readonly largeScreen = mediaQuerySignal(LARGE_SCREEN_QUERY);
+
+  // Below the lg breakpoint the open panel covers the list, so the list is made inert.
+  readonly detailsOverlay = computed(() => !!this.selectedTask() && !this.largeScreen());
+
+  constructor() {
+    // A deleted task or a stale link: drop the id instead of keeping an empty panel in the URL.
+    effect(() => {
+      if (this.taskId() && this.taskStore.loaded() && !this.selectedTask()) {
+        void this.router.navigate([], { queryParams: { taskId: null }, queryParamsHandling: 'merge', replaceUrl: true });
+      }
+    });
   }
 
   categoryName(categoryId: string | null): string | null {
@@ -107,57 +117,35 @@ export class TaskListComponent {
       });
   }
 
-  startEdit(task: TodoTask): void {
-    this.editingTaskId.set(task.id);
-    this.editForm.setValue({
-      title: task.title,
-      description: task.description || null,
-      categoryId: task.categoryId || null
-    });
-  }
-
-  cancelEdit(): void {
-    this.editingTaskId.set(null);
-    this.editForm.reset();
-  }
-
-  saveEdit(task: TodoTask): void {
-    if (this.editForm.invalid) return;
-
-    this.trackingTaskId.set(task.id);
-
-    const formValue = this.editForm.getRawValue();
-    const updateDto: TodoTaskUpdateDto = {
-      title: formValue.title.trim(),
-      description: formValue.description?.trim() || null,
-      isCompleted: task.isCompleted,
-      categoryId: formValue.categoryId
-    };
-
-    this.taskStore.update(task.id, updateDto)
-      .pipe(finalize(() => this.trackingTaskId.set(null)))
-      .subscribe({
-        next: () => this.cancelEdit(),
-        error: (err: unknown) => notifyActionError(this.toast, err, 'Failed to update task.')
-      });
+  // Focus goes back to the link that opened the panel; if the task left this list
+  // (its category was changed), to the list's heading.
+  closeDetails(): void {
+    const id = this.taskId();
+    void this.router.navigate([], { queryParams: { taskId: null }, queryParamsHandling: 'merge' }).then(() =>
+      afterNextRender(() => {
+        const link = id && this.host.nativeElement.querySelector<HTMLAnchorElement>(`#open-${id}`);
+        (link || this.heading().nativeElement).focus();
+      }, { injector: this.injector })
+    );
   }
 
   // No confirmation: the deletion can be undone from the toast for a few seconds.
   deleteTask(task: TodoTask): void {
     const section = task.isCompleted ? this.completedTasks() : this.activeTasks();
     const position = section.findIndex(t => t.id === task.id);
-    const neighbour = section[position + 1] ?? section[position - 1];
+    const neighbour = position === -1 ? undefined : section[position + 1] ?? section[position - 1];
 
+    // The task leaves the store at once, which closes the panel; the effect above clears ?taskId.
     void this.taskStore.deleteWithUndo(task).then(outcome => {
       if (outcome === 'undone') {
         this.focusTaskSwitch(task.id);
       }
     });
 
-    // The deleted card's button is gone, so focus moves to the next task in the same section.
+    // The deleted task's link is gone, so focus moves to the next task in the same section.
     afterNextRender(() => {
-      const next = neighbour && this.host.nativeElement.querySelector<HTMLButtonElement>(`#delete-${neighbour.id}`);
-      (next ?? this.heading().nativeElement).focus();
+      const next = neighbour && this.host.nativeElement.querySelector<HTMLAnchorElement>(`#open-${neighbour.id}`);
+      (next || this.heading().nativeElement).focus();
     }, { injector: this.injector });
   }
 
