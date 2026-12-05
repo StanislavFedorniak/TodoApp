@@ -1,5 +1,5 @@
 ﻿import {NgTemplateOutlet} from '@angular/common';
-import {afterNextRender, Component, computed, effect, ElementRef, inject, Injector, input, signal, viewChild} from '@angular/core';
+import {afterNextRender, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, input, signal, viewChild} from '@angular/core';
 import {Router, RouterLink} from '@angular/router';
 import {TodoTask, TodoTaskUpdateDto} from '../../../core/models/task.model';
 import {CategoryStore} from '../../../core/stores/category.store';
@@ -8,6 +8,7 @@ import {LARGE_SCREEN_QUERY, mediaQuerySignal} from '../../../core/utils/media-qu
 import {notifyActionError} from '../../../core/utils/notify-action-error';
 import {ToastService} from '../../../shared/toast/toast.service';
 import {finalize} from 'rxjs';
+import {ModalOverlay} from '../../layout/shell/modal-overlay';
 import {TaskDetailsComponent} from '../task-details/task-details.component';
 import {TaskFormComponent} from '../task-form/task-form.component';
 
@@ -80,6 +81,9 @@ export class TaskListComponent {
   readonly detailsOverlay = computed(() => !!this.selectedTask() && !this.largeScreen());
 
   constructor() {
+    // The list can only make itself inert; the shell's top bar and skip link sit outside this component.
+    inject(ModalOverlay).register(this.detailsOverlay, inject(DestroyRef));
+
     // A deleted task or a stale link: drop the id instead of keeping an empty panel in the URL.
     effect(() => {
       if (this.taskId() && this.taskStore.loaded() && !this.selectedTask()) {

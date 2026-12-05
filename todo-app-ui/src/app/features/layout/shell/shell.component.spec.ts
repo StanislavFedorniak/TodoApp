@@ -1,8 +1,10 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { DestroyRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { API_URL } from '../../../core/tokens/api-url.token';
+import { ModalOverlay } from './modal-overlay';
 import { ShellComponent } from './shell.component';
 
 describe('ShellComponent', () => {
@@ -64,6 +66,23 @@ describe('ShellComponent', () => {
     expect(sidebar.getAttribute('aria-modal')).toBe('true');
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     expect(element.querySelector('main')!.hasAttribute('inert')).toBe(true);
+  });
+
+  it('should make the skip link and top bar inert, but not main, while a page modal is open', async () => {
+    const { fixture, element } = await render();
+    const overlayOpen = signal(true);
+    fixture.debugElement.injector.get(ModalOverlay).register(overlayOpen, fixture.componentRef.injector.get(DestroyRef));
+    await fixture.whenStable();
+
+    expect(element.querySelector('a[href="#main"]')!.hasAttribute('inert')).toBe(true);
+    expect(element.querySelector('header')!.hasAttribute('inert')).toBe(true);
+    expect(element.querySelector('main')!.hasAttribute('inert')).toBe(false);
+
+    overlayOpen.set(false);
+    await fixture.whenStable();
+
+    expect(element.querySelector('a[href="#main"]')!.hasAttribute('inert')).toBe(false);
+    expect(element.querySelector('header')!.hasAttribute('inert')).toBe(false);
   });
 
   it('should close the sidebar on Escape and return focus to the toggle button', async () => {

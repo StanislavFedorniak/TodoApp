@@ -1,8 +1,8 @@
-<a class="visually-hidden-focusable position-absolute top-0 start-0 z-3 m-2 btn btn-light" href="#main" [attr.inert]="sidebarOpen() ? '' : null" (click)="skipToMain($event)">
+<a class="visually-hidden-focusable position-absolute top-0 start-0 z-3 m-2 btn btn-light" href="#main" [attr.inert]="backgroundInert() ? '' : null" (click)="skipToMain($event)">
   Skip to main content
 </a>
 
-<header class="navbar bg-body-tertiary border-bottom px-3 d-lg-none" [attr.inert]="sidebarOpen() ? '' : null">
+<header class="navbar bg-body-tertiary border-bottom px-3 d-lg-none" [attr.inert]="backgroundInert() ? '' : null">
   <button
     #toggleButton
     type="button"

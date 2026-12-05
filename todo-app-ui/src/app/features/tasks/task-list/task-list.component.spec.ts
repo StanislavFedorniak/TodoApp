@@ -9,6 +9,7 @@ import { CategoryStore } from '../../../core/stores/category.store';
 import { TaskStore } from '../../../core/stores/task.store';
 import { API_URL } from '../../../core/tokens/api-url.token';
 import { ToastService } from '../../../shared/toast/toast.service';
+import { ModalOverlay } from '../../layout/shell/modal-overlay';
 import { TaskListComponent } from './task-list.component';
 
 const API = 'http://localhost/api';
@@ -35,6 +36,7 @@ describe('TaskListComponent', () => {
       providers: [
         CategoryStore,
         TaskStore,
+        ModalOverlay,
         provideRouter([
           { path: 'tasks', component: TaskListComponent },
           { path: 'tasks/category/:categoryId', component: TaskListComponent }
@@ -271,12 +273,21 @@ describe('TaskListComponent', () => {
     expect(panel(element)!.getAttribute('aria-modal')).toBe('true');
     expect(panel(element)!.classList).toContain('show');
     expect(element.querySelector('.container')!.hasAttribute('inert')).toBe(true);
+    expect(TestBed.inject(ModalOverlay).open()).toBe(true);
 
     element.querySelector<HTMLElement>('.offcanvas-backdrop')!.click();
     await harness.fixture.whenStable();
 
     expect(panel(element)).toBeNull();
     expect(element.querySelector('.container')!.hasAttribute('inert')).toBe(false);
+    expect(TestBed.inject(ModalOverlay).open()).toBe(false);
+  });
+
+  it('should not report a modal overlay for the side panel on a wide screen', async () => {
+    loadStores([work], [report]);
+    await open('/tasks?taskId=t1');
+
+    expect(TestBed.inject(ModalOverlay).open()).toBe(false);
   });
 
   it('should drop an unknown task id from the URL', async () => {
