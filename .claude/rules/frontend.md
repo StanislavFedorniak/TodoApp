@@ -53,3 +53,9 @@ Rules for the TodoApp frontend. Loaded when Claude works with `todo-app-ui/` fil
 * Every field has a `label` (`visually-hidden` is acceptable). Every button without unambiguous text has an `aria-label` naming the action's target ("Delete task Buy milk").
 * Dynamic messages use `aria-live`. Decorative elements (spinners) use `aria-hidden="true"`.
 * After adding, deleting, or opening/closing a panel, focus is moved deliberately instead of being lost.
+
+## 7. Testing
+
+* Logic and component behavior are covered by unit tests (Vitest, next to the code as `*.spec.ts`).
+* jsdom has no layout or CSS, so behavior that depends on them (viewport, focus, overlays, `inert`, visibility) is checked in e2e tests (Playwright, `todo-app-ui/e2e/`).
+* Every frontend issue that changes UI behavior adds or extends e2e scenarios for it, including an axe check of the affected screen. Pure refactors rely on unit tests.

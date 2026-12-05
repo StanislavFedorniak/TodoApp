@@ -1,0 +1,66 @@
+import { createCategory, createTask, expect, test } from './fixtures';
+
+test.describe('sidebar', () => {
+  test('created and deleted categories update the sidebar and the task details', async ({ signedInPage: page, request, user }) => {
+    const task = await createTask(request, user, 'Pay rent');
+    await page.goto('/tasks');
+    const lists = page.getByRole('navigation', { name: 'Lists' });
+
+    await page.getByLabel('New category name').fill('Home');
+    await page.getByRole('button', { name: 'Add category' }).click();
+    await expect(lists.getByRole('link', { name: 'Home' })).toBeVisible();
+
+    await page.getByRole('link', { name: task.title }).click();
+    const category = page.getByLabel('Category', { exact: true });
+    await category.selectOption({ label: 'Home' });
+    await expect(page.locator('.card').filter({ hasText: task.title }).getByText('Home')).toBeVisible();
+
+    await lists.getByRole('button', { name: 'Delete category Home' }).click();
+    await page.getByRole('dialog', { name: 'Delete category?' }).getByRole('button', { name: 'Delete' }).click();
+
+    await expect(lists.getByRole('link', { name: /^Home/ })).toHaveCount(0);
+    await expect(category.getByRole('option', { name: 'Home' })).toHaveCount(0);
+    await expect(category).toHaveValue('');
+    await expect(page.locator('.card').filter({ hasText: task.title }).getByText('Home')).toHaveCount(0);
+  });
+
+  test('a new task in a category view goes into that category', async ({ signedInPage: page, request, user }) => {
+    const work = await createCategory(request, user, 'Work');
+    await page.goto(`/tasks/category/${work.id}`);
+
+    await page.getByLabel('Add a task').fill('Write report');
+    await page.getByRole('button', { name: 'Add task' }).click();
+
+    await page.getByRole('link', { name: 'Write report' }).click();
+    await expect(page.getByLabel('Category', { exact: true })).toHaveValue(work.id);
+  });
+
+  test('the active list is marked with aria-current', async ({ signedInPage: page, request, user }) => {
+    const work = await createCategory(request, user, 'Work');
+    await page.goto('/tasks');
+    const lists = page.getByRole('navigation', { name: 'Lists' });
+    const allTasks = lists.getByRole('link', { name: 'All tasks' });
+    const workLink = lists.getByRole('link', { name: work.name });
+
+    await expect(allTasks).toHaveAttribute('aria-current', 'page');
+    await expect(workLink).not.toHaveAttribute('aria-current');
+
+    await workLink.click();
+    await expect(page.getByRole('heading', { level: 2, name: work.name })).toBeVisible();
+    await expect(workLink).toHaveAttribute('aria-current', 'page');
+    await expect(allTasks).not.toHaveAttribute('aria-current');
+  });
+
+  test('the skip link is the first tab stop and moves focus to the main content', async ({ signedInPage: page }) => {
+    await page.goto('/tasks');
+    await expect(page.getByRole('heading', { level: 2, name: 'All tasks' })).toBeVisible();
+
+    await page.keyboard.press('Tab');
+    const skipLink = page.getByRole('link', { name: 'Skip to main content' });
+    await expect(skipLink).toBeFocused();
+    await expect(skipLink).toBeInViewport();
+
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('main')).toBeFocused();
+  });
+});
