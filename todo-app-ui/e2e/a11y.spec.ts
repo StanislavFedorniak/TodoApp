@@ -53,8 +53,8 @@ test.describe('axe', () => {
     const done = await createTask(request, user, 'Send invoice');
     await page.goto('/tasks');
     // Completing a task opens the Completed section, so both sections are checked.
-    await page.getByRole('switch', { name: `Completed: ${done.title}` }).check();
-    await expect(page.getByRole('switch', { name: `Completed: ${done.title}` })).toBeChecked();
+    await page.getByRole('checkbox', { name: `Completed: ${done.title}` }).check();
+    await expect(page.getByRole('checkbox', { name: `Completed: ${done.title}` })).toBeChecked();
 
     await expectNoA11yViolations(page);
   });
@@ -63,6 +63,17 @@ test.describe('axe', () => {
     const task = await createTask(request, user, 'Buy milk');
     await page.goto(`/tasks?taskId=${task.id}`);
     await expect(page.getByRole('complementary', { name: 'Task details' })).toBeVisible();
+    await expectNoA11yViolations(page);
+  });
+
+  // The selected row of a completed task combines the muted title with the selection marker.
+  test('selected completed task', async ({ signedInPage: page, request, user }) => {
+    const work = await createCategory(request, user, 'Work');
+    const task = await createTask(request, user, 'Send invoice', work.id);
+    await page.goto(`/tasks?taskId=${task.id}`);
+    await page.getByRole('checkbox', { name: `Completed: ${task.title}` }).check();
+    await expect(page.getByRole('checkbox', { name: `Completed: ${task.title}` })).toBeChecked();
+    await expect(page.getByRole('link', { name: task.title })).toHaveAttribute('aria-current', 'true');
     await expectNoA11yViolations(page);
   });
 

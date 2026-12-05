@@ -69,7 +69,7 @@ describe('TaskListComponent', () => {
   }
 
   const titles = (element: HTMLElement) =>
-    Array.from(element.querySelectorAll('.card-title')).map(h => h.textContent?.trim());
+    Array.from(element.querySelectorAll('a[id^="open-"]')).map(a => a.textContent?.trim());
 
   const panel = (element: HTMLElement) => element.querySelector<HTMLElement>('app-task-details');
 
@@ -156,6 +156,20 @@ describe('TaskListComponent', () => {
     expect(element.querySelector<HTMLButtonElement>('app-task-form button[type="submit"]')!.disabled).toBe(true);
     expect(element.querySelector('#newTaskTitleError')?.textContent).toContain('Title is required.');
     httpTesting.expectNone({ method: 'POST' });
+  });
+
+  it('should render each task as a list row with a plain checkbox and a title link stretched over the row', async () => {
+    loadStores([work], [report]);
+    const { element } = await open('/tasks');
+
+    const row = element.querySelector('#open-t1')!.closest('li')!;
+    expect(row.parentElement!.classList).toContain('list-group');
+    const checkbox = row.querySelector<HTMLInputElement>('#check-t1')!;
+    expect(checkbox.type).toBe('checkbox');
+    expect(checkbox.hasAttribute('role')).toBe(false);
+    expect(checkbox.getAttribute('aria-label')).toBe('Completed: Report');
+    expect(checkbox.closest('a')).toBeNull();
+    expect(row.querySelector('#open-t1')!.classList).toContain('stretched-link');
   });
 
   it('should move a completed task into the collapsible Completed section', async () => {

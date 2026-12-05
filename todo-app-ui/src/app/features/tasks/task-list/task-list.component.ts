@@ -116,7 +116,7 @@ export class TaskListComponent {
     this.taskStore.update(task.id, updateDto)
       .pipe(finalize(() => this.trackingTaskId.set(null)))
       .subscribe({
-        next: () => this.focusTaskSwitch(task.id),
+        next: () => this.focusTaskCheckbox(task.id),
         error: (err: unknown) => notifyActionError(this.toast, err, 'Failed to update task status.')
       });
   }
@@ -142,7 +142,7 @@ export class TaskListComponent {
     // The task leaves the store at once, which closes the panel; the effect above clears ?taskId.
     void this.taskStore.deleteWithUndo(task).then(outcome => {
       if (outcome === 'undone') {
-        this.focusTaskSwitch(task.id);
+        this.focusTaskCheckbox(task.id);
       }
     });
 
@@ -153,8 +153,8 @@ export class TaskListComponent {
     }, { injector: this.injector });
   }
 
-  // Toggling moves the task to the other section and re-creates its switch, so focus would drop to the body.
-  private focusTaskSwitch(taskId: string): void {
+  // Toggling moves the task to the other section and re-creates its checkbox, so focus would drop to the body.
+  private focusTaskCheckbox(taskId: string): void {
     this.completedOpen.set(true);
     afterNextRender(
       () => this.host.nativeElement.querySelector<HTMLInputElement>(`#check-${taskId}`)?.focus(),
