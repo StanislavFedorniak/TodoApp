@@ -39,7 +39,8 @@ public class TodoTaskService : ITodoTaskService
         }
 
         var todoTasks = await query
-            .OrderByDescending(t => t.Id)
+            .OrderBy(t => t.CreatedAt)
+            .ThenBy(t => t.Id)
             .Select(t => new TodoTaskDto(t.Id, t.Title, t.Description, t.IsCompleted, t.CategoryId))
             .ToListAsync(cancellationToken);
 

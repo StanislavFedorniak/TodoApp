@@ -22,7 +22,8 @@ public class CategoryService : ICategoryService
     {
         var categories = await _context.Categories
             .Where(c => c.UserId == _userId)
-            .OrderByDescending(x => x.Id)
+            .OrderBy(c => c.CreatedAt)
+            .ThenBy(c => c.Id)
             .Select(c => new CategoryDto(c.Id, c.Name))
             .ToListAsync(cancellationToken);
 
