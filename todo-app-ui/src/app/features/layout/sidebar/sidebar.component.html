@@ -8,11 +8,12 @@
         routerLinkActive="active"
         [routerLinkActiveOptions]="{ exact: true }"
         ariaCurrentWhenActive="page"
-        [attr.aria-label]="listLabel('All tasks', activeCount())"
         (click)="navigated.emit()">
+        <!-- No comma before the count: visually hidden text is absolutely positioned, so browsers wrap it
+             in spaces and a hidden comma would be read as "All tasks , 1 active". -->
         <span class="flex-grow-1">All tasks</span>
         @if (activeCount() > 0) {
-          <span class="badge rounded-pill bg-body-secondary text-body ms-2" aria-hidden="true">{{ activeCount() }}</span>
+          <span class="badge rounded-pill bg-body-secondary text-body ms-2">{{ activeCount() }}<span class="visually-hidden"> active</span></span>
         }
       </a>
     </li>
@@ -75,11 +76,10 @@
               [routerLink]="['/tasks/category', category.id]"
               routerLinkActive="active"
               ariaCurrentWhenActive="page"
-              [attr.aria-label]="listLabel(category.name, count)"
               (click)="navigated.emit()">
               <span class="flex-grow-1 text-truncate">{{ category.name }}</span>
               @if (count > 0) {
-                <span class="badge rounded-pill bg-body-secondary text-body ms-2" aria-hidden="true">{{ count }}</span>
+                <span class="badge rounded-pill bg-body-secondary text-body ms-2">{{ count }}<span class="visually-hidden"> active</span></span>
               }
             </a>
             <button
@@ -136,12 +136,12 @@
     <button
       type="submit"
       class="btn btn-primary"
-      aria-label="Add category"
       [disabled]="newCategoryForm().invalid() || newCategoryForm().submitting()">
       @if (newCategoryForm().submitting()) {
         <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+        <span class="visually-hidden">Add category</span>
       } @else {
-        Add
+        Add<span class="visually-hidden"> category</span>
       }
     </button>
   </div>

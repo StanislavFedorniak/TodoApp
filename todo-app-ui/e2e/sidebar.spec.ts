@@ -51,6 +51,22 @@ test.describe('sidebar', () => {
     await expect(allTasks).not.toHaveAttribute('aria-current');
   });
 
+  test('list links announce their active task count after the visible name', async ({ signedInPage: page, request, user }) => {
+    const work = await createCategory(request, user, 'Work');
+    const task = await createTask(request, user, 'Write report', work.id);
+    await page.goto('/tasks');
+    const lists = page.getByRole('navigation', { name: 'Lists' });
+    const allTasks = lists.getByRole('link', { name: /^All tasks/ });
+    const workLink = lists.getByRole('link', { name: /^Work/ });
+
+    await expect(allTasks).toHaveAccessibleName('All tasks 1 active');
+    await expect(workLink).toHaveAccessibleName('Work 1 active');
+
+    await page.getByRole('switch', { name: `Completed: ${task.title}` }).check();
+    await expect(allTasks).toHaveAccessibleName('All tasks');
+    await expect(workLink).toHaveAccessibleName('Work');
+  });
+
   test('the skip link is the first tab stop and moves focus to the main content', async ({ signedInPage: page }) => {
     await page.goto('/tasks');
     await expect(page.getByRole('heading', { level: 2, name: 'All tasks' })).toBeVisible();

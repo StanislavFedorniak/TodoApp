@@ -59,6 +59,9 @@ describe('SidebarComponent', () => {
 
   // The first span holds the list's name; the rest of the link is its active-task count.
   const listName = (link: Element | null | undefined) => link?.querySelector('span')?.textContent?.trim();
+  const addCategoryButton = (element: HTMLElement) =>
+    Array.from(element.querySelectorAll<HTMLButtonElement>('button[type="submit"]'))
+      .find(b => b.textContent?.replaceAll(/\s+/g, ' ').trim() === 'Add category')!;
   const findList = (element: HTMLElement, name: string) =>
     Array.from(element.querySelectorAll('nav a')).find(a => listName(a) === name);
 
@@ -87,7 +90,7 @@ describe('SidebarComponent', () => {
     input.value = 'Home';
     input.dispatchEvent(new Event('input'));
     await fixture.whenStable();
-    element.querySelector<HTMLButtonElement>('button[aria-label="Add category"]')!.click();
+    addCategoryButton(element).click();
 
     httpTesting
       .expectOne({ method: 'POST', url: ENDPOINT })
@@ -198,23 +201,26 @@ describe('SidebarComponent', () => {
 
     Array.from(element.querySelectorAll('button')).find(b => b.textContent?.trim() === 'Log out')!.click();
 
-    expect(sentBeforeLogout.length).toBe(1);
+    expect(sentBeforeLogout).toHaveLength(1);
     sentBeforeLogout[0].flush(null);
   });
 
   it('should show active task counts and update them when a task is completed', async () => {
     const { fixture, element } = await render();
 
-    expect(findList(element, 'All tasks')?.getAttribute('aria-label')).toBe('All tasks, 1 active');
-    expect(findList(element, 'Work')?.getAttribute('aria-label')).toBe('Work, 1 active');
-    expect(findList(element, 'Work')?.querySelector('.badge')?.textContent?.trim()).toBe('1');
+    // The accessible name itself depends on layout, so it is checked in e2e.
+    for (const name of ['All tasks', 'Work']) {
+      const link = findList(element, name);
+      expect(link?.hasAttribute('aria-label')).toBe(false);
+      expect(link?.querySelector('.badge')?.textContent).toBe('1 active');
+    }
 
     TestBed.inject(TaskStore).update('t1', { ...report, isCompleted: true }).subscribe();
     httpTesting.expectOne({ method: 'PUT', url: `${TASKS_ENDPOINT}/t1` }).flush(null);
     await fixture.whenStable();
 
-    expect(findList(element, 'All tasks')?.hasAttribute('aria-label')).toBe(false);
-    expect(findList(element, 'Work')?.hasAttribute('aria-label')).toBe(false);
-    expect(findList(element, 'Work')?.querySelector('.badge')).toBeNull();
+    for (const name of ['All tasks', 'Work']) {
+      expect(findList(element, name)?.querySelector('.badge')).toBeNull();
+    }
   });
 });
