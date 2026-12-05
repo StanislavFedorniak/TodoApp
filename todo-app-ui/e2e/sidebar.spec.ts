@@ -12,8 +12,9 @@ test.describe('sidebar', () => {
 
     await page.getByRole('link', { name: task.title }).click();
     const category = page.getByLabel('Category', { exact: true });
+    const taskRow = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: task.title }) });
     await category.selectOption({ label: 'Home' });
-    await expect(page.locator('.card').filter({ hasText: task.title }).getByText('Home')).toBeVisible();
+    await expect(taskRow.getByText('Home')).toBeVisible();
 
     await lists.getByRole('button', { name: 'Delete category Home' }).click();
     await page.getByRole('dialog', { name: 'Delete category?' }).getByRole('button', { name: 'Delete' }).click();
@@ -21,7 +22,7 @@ test.describe('sidebar', () => {
     await expect(lists.getByRole('link', { name: /^Home/ })).toHaveCount(0);
     await expect(category.getByRole('option', { name: 'Home' })).toHaveCount(0);
     await expect(category).toHaveValue('');
-    await expect(page.locator('.card').filter({ hasText: task.title }).getByText('Home')).toHaveCount(0);
+    await expect(taskRow.getByText('Home')).toHaveCount(0);
   });
 
   test('a new task in a category view goes into that category', async ({ signedInPage: page, request, user }) => {
@@ -62,7 +63,7 @@ test.describe('sidebar', () => {
     await expect(allTasks).toHaveAccessibleName('All tasks 1 active');
     await expect(workLink).toHaveAccessibleName('Work 1 active');
 
-    await page.getByRole('switch', { name: `Completed: ${task.title}` }).check();
+    await page.getByRole('checkbox', { name: `Completed: ${task.title}` }).check();
     await expect(allTasks).toHaveAccessibleName('All tasks');
     await expect(workLink).toHaveAccessibleName('Work');
   });

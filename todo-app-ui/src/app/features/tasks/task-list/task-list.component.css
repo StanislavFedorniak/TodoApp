@@ -2,3 +2,21 @@
 .min-w-0 {
   min-width: 0;
 }
+
+/* A round checkbox reads as a to-do item; Bootstrap still draws the check mark and the focus ring. */
+.task-check {
+  width: 1.25em;
+  height: 1.25em;
+  border-radius: 50%;
+}
+
+/* The default border is too faint to make out the empty circle (WCAG 1.4.11 asks for 3:1). */
+.task-check:not(:checked) {
+  border-color: var(--bs-secondary-color);
+}
+
+/* An accent bar instead of a tinted background: secondary text of a completed task
+   would drop below AA contrast on the primary tint. */
+.task-row-selected {
+  box-shadow: inset 4px 0 0 var(--bs-primary);
+}

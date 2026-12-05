@@ -21,6 +21,32 @@ test.describe('task details panel', () => {
     await expect(link).toBeFocused();
   });
 
+  test('opens from anywhere on the task row, not only the title text', async ({ signedInPage: page, request, user }) => {
+    const task = await createTask(request, user, 'Buy milk');
+    await page.goto('/tasks');
+    const row = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: task.title }) });
+
+    // The empty area at the right end of the row, far from the title text and the checkbox.
+    const box = (await row.boundingBox())!;
+    await page.mouse.click(box.x + box.width - 20, box.y + box.height / 2);
+
+    await expect(page.getByRole('complementary', { name: 'Task details' })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`taskId=${task.id}`));
+  });
+
+  test('the checkbox toggles the status without opening the details', async ({ signedInPage: page, request, user }) => {
+    const task = await createTask(request, user, 'Buy milk');
+    await page.goto('/tasks');
+    const checkbox = page.getByRole('checkbox', { name: `Completed: ${task.title}` });
+
+    await checkbox.click();
+
+    await expect(checkbox).toBeChecked();
+    await expect(page.locator('#completedTasks').getByRole('link', { name: task.title })).toBeVisible();
+    await expect(page.getByRole('complementary', { name: 'Task details' })).toHaveCount(0);
+    await expect(page).not.toHaveURL(/taskId=/);
+  });
+
   test('saves an edited title', async ({ signedInPage: page, request, user }) => {
     const task = await createTask(request, user, 'Buy milk');
     await page.goto(`/tasks?taskId=${task.id}`);
