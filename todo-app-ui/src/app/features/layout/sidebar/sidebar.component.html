@@ -84,23 +84,23 @@
             </a>
             <button
               type="button"
-              class="btn btn-sm btn-link text-body-secondary text-decoration-none"
+              class="btn btn-sm btn-outline-secondary border-0"
               [id]="'renameCategoryButton-' + category.id"
               [disabled]="deletingId() === category.id"
               [attr.aria-label]="'Rename category ' + category.name"
               (click)="startRename(category)">
-              <span aria-hidden="true">&#9998;</span>
+              <i class="bi bi-pencil" aria-hidden="true"></i>
             </button>
             <button
               type="button"
-              class="btn btn-sm btn-link text-danger text-decoration-none"
+              class="btn btn-sm btn-outline-danger border-0"
               [disabled]="deletingId() === category.id"
               [attr.aria-label]="'Delete category ' + category.name"
               (click)="deleteCategory(category)">
               @if (deletingId() === category.id) {
                 <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
               } @else {
-                <span aria-hidden="true">&times;</span>
+                <i class="bi bi-trash" aria-hidden="true"></i>
               }
             </button>
           </li>

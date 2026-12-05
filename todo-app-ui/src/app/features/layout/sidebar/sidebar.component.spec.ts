@@ -179,6 +179,23 @@ describe('SidebarComponent', () => {
     expect(TestBed.inject(TaskStore).tasks()).toEqual([{ ...report, categoryId: null }]);
   });
 
+  it('should show a spinner in the disabled delete button while the category is being deleted', async () => {
+    const { fixture, element } = await render();
+    vi.spyOn(TestBed.inject(ConfirmDialogService), 'confirm').mockResolvedValue(true);
+    const deleteButton = element.querySelector<HTMLButtonElement>('button[aria-label="Delete category Work"]')!;
+
+    deleteButton.click();
+    await fixture.whenStable();
+    const request = httpTesting.expectOne({ method: 'DELETE', url: `${ENDPOINT}/c1` });
+
+    expect(deleteButton.disabled).toBe(true);
+    expect(deleteButton.querySelector('.spinner-border')).not.toBeNull();
+    expect(deleteButton.querySelector('.bi-trash')).toBeNull();
+
+    request.flush(null);
+    await fixture.whenStable();
+  });
+
   it('should keep a category when deletion is not confirmed', async () => {
     const { fixture, element } = await render();
     vi.spyOn(TestBed.inject(ConfirmDialogService), 'confirm').mockResolvedValue(false);

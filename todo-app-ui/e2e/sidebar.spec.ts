@@ -68,6 +68,24 @@ test.describe('sidebar', () => {
     await expect(workLink).toHaveAccessibleName('Work');
   });
 
+  test('category actions have at least 24×24 targets and a visible hover', async ({ signedInPage: page, request, user }) => {
+    const work = await createCategory(request, user, 'Work');
+    await page.goto('/tasks');
+    const lists = page.getByRole('navigation', { name: 'Lists' });
+
+    for (const name of [`Rename category ${work.name}`, `Delete category ${work.name}`]) {
+      const button = lists.getByRole('button', { name });
+      const box = await button.boundingBox();
+      expect(box?.width, `${name} width`).toBeGreaterThanOrEqual(24);
+      expect(box?.height, `${name} height`).toBeGreaterThanOrEqual(24);
+
+      const background = () => button.evaluate(el => getComputedStyle(el).backgroundColor);
+      const idle = await background();
+      await button.hover();
+      await expect.poll(background, { message: `${name} hover background` }).not.toBe(idle);
+    }
+  });
+
   test('the skip link is the first tab stop and moves focus to the main content', async ({ signedInPage: page }) => {
     await page.goto('/tasks');
     await expect(page.getByRole('heading', { level: 2, name: 'All tasks' })).toBeVisible();
