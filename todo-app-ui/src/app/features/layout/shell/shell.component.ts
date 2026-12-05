@@ -1,6 +1,7 @@
 import {
   afterNextRender,
   Component,
+  computed,
   DestroyRef,
   ElementRef,
   inject,
@@ -13,6 +14,7 @@ import { RouterOutlet } from '@angular/router';
 import { CategoryStore } from '../../../core/stores/category.store';
 import { TaskStore } from '../../../core/stores/task.store';
 import { SidebarComponent } from '../sidebar/sidebar.component';
+import { ModalOverlay } from './modal-overlay';
 
 // Matches Bootstrap's `lg` breakpoint, where `offcanvas-lg` stops being an overlay.
 const LARGE_SCREEN_QUERY = '(min-width: 992px)';
@@ -20,7 +22,7 @@ const LARGE_SCREEN_QUERY = '(min-width: 992px)';
 @Component({
   selector: 'app-shell',
   imports: [RouterOutlet, SidebarComponent],
-  providers: [CategoryStore, TaskStore],
+  providers: [CategoryStore, TaskStore, ModalOverlay],
   templateUrl: './shell.component.html',
   styleUrl: './shell.component.css',
   host: { '(document:keydown.escape)': 'closeSidebar()' }
@@ -30,8 +32,13 @@ export class ShellComponent implements OnInit {
   private readonly taskStore = inject(TaskStore);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
+  private readonly modalOverlay = inject(ModalOverlay);
 
   protected readonly sidebarOpen = signal<boolean>(false);
+
+  // A modal inside <main> makes only the shell's own content inert: <main> holds the modal itself,
+  // so it is made inert only for the sidebar.
+  protected readonly backgroundInert = computed(() => this.sidebarOpen() || this.modalOverlay.open());
 
   private readonly toggleButton = viewChild.required<ElementRef<HTMLButtonElement>>('toggleButton');
   private readonly closeButton = viewChild.required<ElementRef<HTMLButtonElement>>('closeButton');

@@ -66,6 +66,8 @@ test.describe('task details panel', () => {
       await expect(dialog).toBeVisible();
       await expect(dialog).toHaveAttribute('aria-modal', 'true');
       await expect(page.locator('app-task-list > div > .container')).toHaveAttribute('inert', '');
+      await expect(page.locator('app-shell > header')).toHaveAttribute('inert', '');
+      await expect(page.locator('app-shell > a[href="#main"]')).toHaveAttribute('inert', '');
       // Role locators ignore `inert`, so check its effect directly: the list cannot take focus.
       const linkTakesFocus = await link.evaluate(el => {
         (el as HTMLElement).focus();
@@ -77,6 +79,37 @@ test.describe('task details panel', () => {
 
       await expect(dialog).toBeHidden();
       await expect(link).toBeFocused();
+      await expect(page.locator('app-shell > header')).not.toHaveAttribute('inert');
     });
+
+    for (const key of ['Tab', 'Shift+Tab']) {
+      test(`keeps ${key} inside the open panel`, async ({ signedInPage: page, request, user }) => {
+        const task = await createTask(request, user, 'Buy milk');
+        await page.goto(`/tasks?taskId=${task.id}`);
+        const dialog = page.getByRole('dialog', { name: 'Task details' });
+        await expect(dialog).toBeVisible();
+        const focusables = await dialog.locator('a[href], button:not([disabled]), input, select, textarea').count();
+
+        for (let i = 0; i < focusables * 2 + 2; i++) {
+          await page.keyboard.press(key);
+          // Leaving the document (into the browser UI) is allowed; landing on page content behind the overlay is not.
+          const where = await page.evaluate(() => {
+            const active = document.activeElement;
+            if (!active || active === document.body) return 'outside-page';
+            return active.closest('app-task-details') ? 'panel' : active.outerHTML.slice(0, 120);
+          });
+          expect(['panel', 'outside-page']).toContain(where);
+        }
+      });
+    }
+  });
+
+  test('leaves the shell interactive next to the side panel on a wide screen', async ({ signedInPage: page, request, user }) => {
+    const task = await createTask(request, user, 'Buy milk');
+    await page.goto(`/tasks?taskId=${task.id}`);
+
+    await expect(page.getByRole('complementary', { name: 'Task details' })).toBeVisible();
+    await expect(page.locator('app-shell > a[href="#main"]')).not.toHaveAttribute('inert');
+    await expect(page.locator('app-task-list > div > .container')).not.toHaveAttribute('inert');
   });
 });
